@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-PYTHON="$DIR/../../.venv/bin/python"
+PYTHON="$DIR/../.venv/bin/python"
 if [ ! -x "$PYTHON" ]; then
     echo "Error: no se encontró el entorno virtual en $PYTHON" >&2
     exit 1

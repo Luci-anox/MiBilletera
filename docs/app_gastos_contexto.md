@@ -396,6 +396,7 @@ MOVIMIENTO
   cuenta, cuenta_destino (solo transferencias),
   categoría (obligatoria salvo transferencia y ajuste),
   nota, naturaleza (fijo | variable),
+  resta (booleano, solo ajustes negativos; monto siempre > 0),
   etiquetas (muchas), recurrente (opcional), meta (opcional)
 
 ETIQUETA
@@ -568,7 +569,7 @@ Mejoras sobre la identidad ya aprobada; no cambian la distribución, el navbar, 
 | Interfaz | Plantillas Django + **Bootstrap 5** (prototipo con 5.3.9) |
 | Gráficos | **Chart.js** (prototipo con 4.6.3) |
 | Servidor | Solo en `127.0.0.1` (únicamente este PC) |
-| Arranque | Acceso directo `iniciar_app.bat` que levanta el servidor y abre el navegador |
+| Arranque | Script `iniciar_app.sh` (Linux, usando `.venv`, `migrate`, `cargar_inicial`, `runserver 127.0.0.1:8000` y `xdg-open`) |
 
 **Por qué Django:** el dueño ya lo domina; incluye ORM y migraciones (se puede cambiar el modelo sin perder datos), plantillas, formularios con validación y un panel de administración que sirve de respaldo para corregir datos. Para un solo usuario local no se usa login.
 
@@ -577,7 +578,7 @@ Mejoras sobre la identidad ya aprobada; no cambian la distribución, el navbar, 
 ```
 gastos/
 ├── manage.py
-├── iniciar_app.bat
+├── iniciar_app.sh
 ├── config/                  # settings, urls
 ├── cuentas/                 # Cuenta, transferencias, ajustes
 ├── movimientos/             # Movimiento, Categoría, Etiqueta, DíaSinGastos
@@ -742,7 +743,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 |---|---|
 | Definición | ✅ Cerrada (salvo pendientes de la sección 14.1) |
 | 0. Prototipo | 🟡 Las 11 pantallas construidas; falta la revisión y aprobación del dueño |
-| 1. Núcleo | ⬜ Pendiente |
+| 1. Núcleo | 🟡 En curso (Paso 1 completado: entorno, migraciones iniciales, `iniciar_app.sh` y «Registrar día» verificado) |
 | 2. Reportes base | ⬜ Pendiente |
 | 3. Análisis y planificación | ⬜ Pendiente |
 | 4. Extras | ⬜ Pendiente |
@@ -786,6 +787,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 21-dic-2026 | Encabezado verde menta (`--color-panel-header`) en los paneles con título |
 | 21-dic-2026 | Iconos circulares con SVG inline local (sin librería externa) |
 | 21-dic-2026 | La sombra de tarjetas sube a `--shadow-card: 0 3px 10px rgba(31, 45, 42, 0.08)` (reemplaza el valor de la fila anterior; fondo y borde de tarjetas no cambian) |
+| 22-dic-2026 | Se aprueba el campo booleano `Movimiento.resta` para ajustes negativos (manteniendo `monto > 0`) |
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 
