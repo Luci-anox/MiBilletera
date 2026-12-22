@@ -1,0 +1,91 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Categorías · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+<h1 class="h4 mb-3">Categorías</h1><div id="aviso"></div>
+<div class="card"><div class="panel-head"><span class="ico" data-ico="tag"></span><span class="panel-title">Categorías</span></div><div class="card-body">
+<div class="row g-2 mb-3 align-items-end">
+ <div class="col-sm-4"><label class="form-label small text-secondary mb-1" for="nN">Nombre</label><input id="nN" class="form-control form-control-sm" maxlength="60"></div>
+ <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nT">Tipo</label><select id="nT" class="form-select form-select-sm"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></div>
+ <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nC">Color</label><input type="color" id="nC" value="#16A36A" class="form-control form-control-color form-control-sm w-100"></div>
+ <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nK">Clase</label><select id="nK" class="form-select form-select-sm"><option value="necesidad">Necesidad</option><option value="gusto">Gusto</option></select></div>
+ <div class="col-sm-2"><button class="btn btn-brand btn-sm w-100" id="nAdd">Agregar</button></div>
+</div>
+<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th></th><th>Nombre</th><th>Tipo</th><th>Clasificación 50/30/20</th><th></th></tr></thead><tbody id="cats"></tbody></table></div>
+<p class="small text-secondary mt-3 mb-0">Una categoría con movimientos no se borra: se archiva. El tipo no se puede cambiar. «Ahorro» no es categoría: son transferencias.</p>
+</div></div>
+</main>
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('categorias');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const csrf=()=>document.cookie.match(/csrftoken=([^;]+)/)[1];
+
+async function enviar(url,payload){
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
+ const j=await res.json();
+ if(!res.ok)throw new Error(j.error||'Ocurrió un error.');
+ D=j;pintar();return j;
+}
+
+function pintar(){
+ const lista=D.categorias;
+ $('cats').innerHTML=lista.map((c,i)=>`<tr class="${c.archivada?'text-secondary':''}">
+  <td class="text-nowrap"><button class="btn btn-sm btn-outline-secondary py-0" data-u="${c.id}" title="Subir" ${i===0?'disabled':''}>↑</button> <button class="btn btn-sm btn-outline-secondary py-0" data-d="${c.id}" title="Bajar" ${i===lista.length-1?'disabled':''}>↓</button></td>
+  <td><div class="d-flex gap-2 align-items-center"><input type="color" class="form-control form-control-color form-control-sm" value="${esc(c.color)}" data-c="${c.id}" aria-label="Color de ${esc(c.nombre)}"><input class="form-control form-control-sm" value="${esc(c.nombre)}" data-n="${c.id}" maxlength="60" aria-label="Nombre de ${esc(c.nombre)}">${c.archivada?'<span class="badge-t b-fijo">Archivada</span>':''}</div></td>
+  <td><span class="badge-t b-${c.tipo}">${c.tipo==='gasto'?'Gasto':'Ingreso'}</span></td>
+  <td>${c.tipo==='gasto'?`<select class="form-select form-select-sm" data-k="${c.id}" aria-label="Clasificación de ${esc(c.nombre)}"><option value="necesidad" ${c.clasificacion==='necesidad'?'selected':''}>Necesidad</option><option value="gusto" ${c.clasificacion==='gusto'?'selected':''}>Gusto</option></select>`:'<span class="text-secondary">—</span>'}</td>
+  <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-x="${c.id}">${c.archivada?'Restaurar':'Archivar'}</button></td>
+ </tr>`).join('');
+}
+
+$('nT').onchange=()=>{$('nK').disabled=$('nT').value==='ingreso';};
+
+$('cats').addEventListener('click',async(e)=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ try{
+  if(d.u!==undefined){await enviar(`/categorias/${d.u}/mover/`,{direccion:'arriba'});aviso('','');}
+  else if(d.d!==undefined){await enviar(`/categorias/${d.d}/mover/`,{direccion:'abajo'});aviso('','');}
+  else if(d.x!==undefined){
+   const cat=D.categorias.find(x=>x.id===+d.x);
+   await enviar(`/categorias/${d.x}/archivar/`,{});
+   if(cat)aviso(`Categoría «${cat.nombre}» ${cat.archivada?'restaurada':'archivada'}.`,'info');
+  }
+ }catch(err){aviso(err.message,'danger');}
+});
+
+$('cats').addEventListener('change',async(e)=>{
+ const d=e.target.dataset;
+ const id=d.c!==undefined?+d.c:(d.n!==undefined?+d.n:(d.k!==undefined?+d.k:null));
+ if(id===null)return;
+ const payload={};
+ if(d.c!==undefined)payload.color=e.target.value;
+ if(d.n!==undefined)payload.nombre=e.target.value.trim();
+ if(d.k!==undefined)payload.clasificacion=e.target.value;
+ try{
+  await enviar(`/categorias/${id}/editar/`,payload);
+  aviso('Cambios guardados.','success');
+ }catch(err){
+  aviso(err.message,'danger');
+  pintar();
+ }
+});
+
+$('nAdd').onclick=async()=>{
+ const n=$('nN').value.trim(),t=$('nT').value,c=$('nC').value,k=t==='gasto'?$('nK').value:'';
+ if(!n)return aviso('Falta el nombre de la categoría.','danger');
+ $('nAdd').disabled=true;
+ try{
+  await enviar('/categorias/crear/',{nombre:n,tipo:t,color:c,clasificacion:k});
+  $('nN').value='';aviso(`Categoría «${n}» creada.`,'success');
+ }catch(err){aviso(err.message,'danger');}
+ finally{$('nAdd').disabled=false;}
+};
+
+pintar();
+</script></body></html>

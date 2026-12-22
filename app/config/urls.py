@@ -11,4 +11,9 @@ urlpatterns = [
     path("cuentas/<int:pk>/archivar/", cuentas_views.archivar),
     path("cuentas/transferir/", cuentas_views.transferir),
     path("cuentas/ajustar/", cuentas_views.ajustar),
+    path("categorias/", views.categorias),
+    path("categorias/crear/", views.categoria_crear),
+    path("categorias/<int:pk>/editar/", views.categoria_editar),
+    path("categorias/<int:pk>/mover/", views.categoria_mover),
+    path("categorias/<int:pk>/archivar/", views.categoria_archivar),
 ]
