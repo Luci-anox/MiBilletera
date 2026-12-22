@@ -1,0 +1,79 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Movimientos · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex align-items-center justify-content-between mb-3"><h1 class="h4 mb-0">Movimientos · Enero 2027</h1><a href="registro.html" class="btn btn-brand">+ Registrar día</a></div>
+ <div class="card mb-3"><div class="card-body"><div class="row g-2 align-items-end">
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Desde</label><input type="date" id="desde" class="form-control form-control-sm" value="2027-01-01"></div>
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Hasta</label><input type="date" id="hasta" class="form-control form-control-sm" value="2027-01-31"></div>
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Tipo</label><select id="tipo" class="form-select form-select-sm"><option value="">Todos</option><option value="ingreso">Ingreso</option><option value="gasto">Gasto</option><option value="transferencia">Transferencia</option><option value="ajuste">Ajuste</option></select></div>
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Categoría</label><select id="cat" class="form-select form-select-sm"></select></div>
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Cuenta</label><select id="cuenta" class="form-select form-select-sm"></select></div>
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Naturaleza</label><select id="nat" class="form-select form-select-sm"><option value="">Todas</option><option value="fijo">Fijo</option><option value="variable">Variable</option></select></div>
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Monto mínimo</label><input type="number" min="0" id="min" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1">Monto máximo</label><input type="number" min="0" id="max" class="form-control form-control-sm"></div>
+  <div class="col-md-6 col-xl-6"><label class="form-label small text-secondary mb-1">Buscar en la nota</label><input id="q" class="form-control form-control-sm" placeholder="Ej: cumpleaños"></div>
+  <div class="col-md-6 col-xl-2"><button class="btn btn-outline-secondary btn-sm w-100" id="limpiar">Limpiar filtros</button></div>
+ </div></div></div>
+ <div class="card"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between mb-2 small"><span class="text-secondary" id="cuenta_n"></span><span><span class="me-3">Ingresos <b class="t-ingreso" id="sIng"></b></span><span>Gastos <b class="t-gasto" id="sGas"></b></span></span></div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>Cuenta</th><th></th><th class="num">Monto</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>
+  <p class="text-secondary text-center my-4 d-none" id="vacio">Ningún movimiento coincide con los filtros. Limpia los filtros para ver todo el mes.</p>
+ </div></div>
+</main>
+<div class="modal fade" id="mEditar" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Editar movimiento</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="eErr"></div><div class="row g-2">
+  <div class="col-6"><label class="form-label small">Fecha</label><input type="date" id="eFecha" max="2027-01-15" class="form-control"></div>
+  <div class="col-6"><label class="form-label small">Monto</label><input type="number" min="1" step="1" id="eMonto" class="form-control"></div>
+  <div class="col-6"><label class="form-label small">Categoría</label><select id="eCat" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small">Cuenta</label><select id="eCuenta" class="form-select"></select></div>
+  <div class="col-8"><label class="form-label small">Nota</label><input id="eNota" class="form-control"></div>
+  <div class="col-4"><label class="form-label small">Naturaleza</label><select id="eNat" class="form-select"><option value="variable">Variable</option><option value="fijo">Fijo</option></select></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="eGuardar">Guardar cambios</button></div></div></div></div>
+<div class="modal fade" id="mBorrar" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Borrar movimiento</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><p class="mb-1" id="bTxt"></p><p class="small text-secondary mb-0">El borrado es definitivo: no hay papelera ni deshacer. Solo un respaldo puede recuperarlo.</p></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-danger" id="bConfirmar">Borrar</button></div></div></div></div>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('movimientos');
+const $=(id)=>document.getElementById(id), HOY_ISO='2027-01-15';
+let lista=MOVS.map((m,i)=>({...m,id:i})), editId=null, borrarId=null;
+const CATS=[...new Set([...CATEGORIAS.gasto,...CATEGORIAS.ingreso].map(c=>c[0]))];
+const op=(a,t)=>`<option value="${t===undefined?'':''}">${t||''}</option>`;
+$('cat').innerHTML='<option value="">Todas</option>'+CATS.map(c=>`<option>${c}</option>`).join('');
+$('cuenta').innerHTML='<option value="">Todas</option>'+CUENTAS.map(c=>`<option>${c.nombre}</option>`).join('');
+$('eCuenta').innerHTML=CUENTAS.map(c=>`<option>${c.nombre}</option>`).join('');
+function filtrar(){const v=(k)=>$(k).value,q=v('q').toLowerCase();
+ return lista.filter(m=>(!v('desde')||m.fecha>=v('desde'))&&(!v('hasta')||m.fecha<=v('hasta'))&&(!v('tipo')||m.tipo===v('tipo'))&&(!v('cat')||m.cat===v('cat'))
+ &&(!v('cuenta')||m.cuenta===v('cuenta')||m.destino===v('cuenta'))&&(!v('nat')||m.nat===v('nat'))&&(!v('min')||m.monto>=+v('min'))&&(!v('max')||m.monto<=+v('max'))&&(!q||m.nota.toLowerCase().includes(q)))
+ .sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id-a.id)}
+function pintar(){const f=filtrar();
+ $('filas').innerHTML=f.map(m=>{const v=montoMov(m),sig=m.tipo==='transferencia'?'':peso(v,true);
+  return `<tr><td>${fmtFecha(m.fecha)}</td><td><span class="badge-t b-${m.tipo}">${m.tipo[0].toUpperCase()+m.tipo.slice(1)}</span></td>
+  <td>${m.cat?`<i class="dot" style="background:${colorCat(m.cat)}"></i>`:''}${descMov(m)}<br><small class="text-secondary">${m.nota}</small></td>
+  <td>${m.cuenta}${m.destino?' → '+m.destino:''}</td><td>${m.nat==='fijo'&&m.tipo!=='transferencia'&&m.tipo!=='ajuste'?'<span class="badge-t b-fijo">Fijo</span>':''}</td>
+  <td class="num fw-semibold t-${m.tipo}">${m.tipo==='transferencia'?peso(m.monto):sig}</td>
+  <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary" data-e="${m.id}">Editar</button> <button class="btn btn-sm btn-outline-danger" data-b="${m.id}">Borrar</button></td></tr>`}).join('');
+ $('vacio').classList.toggle('d-none',f.length>0);
+ const s=(t)=>f.filter(m=>m.tipo===t).reduce((a,m)=>a+m.monto,0);
+ $('cuenta_n').textContent=f.length+(f.length===1?' movimiento':' movimientos');$('sIng').textContent=peso(s('ingreso'),true);$('sGas').textContent=peso(-s('gasto'));}
+document.querySelectorAll('.card-body input,.card-body select').forEach(e=>e.addEventListener('input',pintar));
+$('limpiar').onclick=()=>{document.querySelectorAll('.card-body input,.card-body select').forEach(e=>e.value='');$('desde').value='2027-01-01';$('hasta').value='2027-01-31';pintar()};
+const mE=new bootstrap.Modal($('mEditar')),mB=new bootstrap.Modal($('mBorrar'));
+$('filas').onclick=(ev)=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.e!==undefined){const m=lista.find(x=>x.id==b.dataset.e);editId=m.id;$('eErr').innerHTML='';
+  $('eFecha').value=m.fecha;$('eMonto').value=m.monto;$('eCuenta').value=m.cuenta;$('eNota').value=m.nota;$('eNat').value=m.nat;
+  const t=CATEGORIAS[m.tipo];$('eCat').disabled=!t;$('eNat').disabled=!t;
+  $('eCat').innerHTML=t?'<option value="">Elegir…</option>'+t.map(c=>`<option>${c[0]}</option>`).join(''):`<option>${descMov(m)}</option>`;if(t)$('eCat').value=m.cat;mE.show()}
+ else{const m=lista.find(x=>x.id==b.dataset.b);borrarId=m.id;$('bTxt').textContent=`¿Borrar ${descMov(m).toLowerCase()} de ${peso(m.monto)} del ${fmtFecha(m.fecha)}?`;mB.show()}};
+$('eGuardar').onclick=()=>{const m=lista.find(x=>x.id===editId),mo=$('eMonto').value,f=$('eFecha').value,err=(t)=>$('eErr').innerHTML=`<div class="alert alert-danger py-2">${t}</div>`;
+ if(!f||f>HOY_ISO)return err('La fecha no puede ser futura.');
+ if(!(parseInt(mo)>0&&String(parseInt(mo))===mo))return err('El monto debe ser un entero mayor a 0.');
+ if(CATEGORIAS[m.tipo]&&!$('eCat').value)return err('La categoría es obligatoria.');
+ Object.assign(m,{fecha:f,monto:+mo,cuenta:$('eCuenta').value,nota:$('eNota').value});if(CATEGORIAS[m.tipo]){m.cat=$('eCat').value;m.nat=$('eNat').value}
+ mE.hide();pintar()};
+$('bConfirmar').onclick=()=>{lista=lista.filter(m=>m.id!==borrarId);mB.hide();pintar()};
+pintar();
+</script></body></html>

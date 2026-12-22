@@ -1,0 +1,109 @@
+:root{
+ --color-primary:#16A36A;--color-primary-hover:#128457;--color-primary-active:#0F704A;--color-primary-dark:#123F38;--color-primary-light:#DDF4E8;
+ --color-background:#EEF2EF;--color-surface:#FFFFFF;--color-surface-secondary:#EDF3EF;
+ --color-text-primary:#1F2D2A;--color-text-secondary:#71817B;--color-text-muted:#94A39B;
+ --color-border:#E3EBE7;--color-card-border:#D8E1DB;
+ --color-income:#16A36A;--color-income-bg:#E5F5EC;
+ --color-expense:#D95D5D;--color-expense-bg:#FCECEC;
+ --color-transfer:#4F83C5;--color-transfer-bg:#EAF1FA;
+ --color-adjustment:#8A9299;--color-adjustment-bg:#F0F1F2;
+ --color-success:#16A36A;--color-warning:#D99A35;--color-danger:#D95D5D;--color-info:#4F83C5;
+ --color-panel-header:#EAF5EF;--color-icon-bg:var(--color-primary-light);--color-icon-bg-expense:var(--color-expense-bg);
+ --color-accent-available:#86EFAC;--color-accent-daily:#72C7A0;--shadow-card:0 3px 10px rgba(31,45,42,.08);
+ --radius:12px;--focus:color-mix(in srgb,var(--color-primary) 28%,transparent);
+ /* puente hacia Bootstrap */
+ --bs-body-bg:var(--color-background);--bs-body-color:var(--color-text-primary);--bs-secondary-color:var(--color-text-secondary);
+ --bs-border-color:var(--color-border);--bs-link-color:var(--color-primary-hover);--bs-link-hover-color:var(--color-primary-active);
+ --bs-focus-ring-color:var(--focus);--bs-link-color-rgb:18,132,87;--bs-link-hover-color-rgb:15,112,74;--bs-font-sans-serif:"Segoe UI",system-ui,sans-serif}
+body{background:var(--color-background);color:var(--color-text-primary)}
+.text-secondary{color:var(--color-text-secondary)!important}
+a{text-decoration:none}a:hover{text-decoration:underline}
+/* Navbar: una fila; hamburguesa bajo 1200px */
+.navbar{background:var(--color-surface);border-bottom:1px solid var(--color-border);padding:.4rem 0}
+.navbar-brand{font-weight:600;color:var(--color-text-primary)!important;display:flex;align-items:center;gap:.55rem;margin-right:1rem}
+.navbar-brand img{width:32px;height:32px;object-fit:contain}
+.navbar-nav{gap:.1rem}
+.nav-link{color:var(--color-text-primary)!important;font-size:.875rem;padding:.4rem .55rem!important;border-radius:8px;white-space:nowrap}
+.nav-link:hover{background:var(--color-surface-secondary);text-decoration:none}
+.nav-link.active{background:var(--color-primary-light);color:var(--color-primary-active)!important;font-weight:600}
+.nav-link.pend{opacity:.4;pointer-events:none}
+.navbar-toggler{border:1px solid var(--color-border);padding:.3rem .55rem}
+.navbar-toggler:focus{box-shadow:0 0 0 .2rem var(--focus)}
+@media(max-width:1199.98px){.navbar-nav{padding:.5rem 0}}
+/* Tarjetas */
+.card{background:var(--color-surface);border:1px solid var(--color-card-border);border-radius:var(--radius);box-shadow:var(--shadow-card)}
+.card-body{padding:1.1rem 1.25rem}
+.card-title{font-size:.95rem;font-weight:600;margin-bottom:.75rem}
+.kpi small{color:var(--color-text-secondary)}
+.kpi .v{font-size:1.9rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi.main{background:var(--color-primary-dark);border-color:var(--color-primary-dark);color:var(--color-surface)}
+.kpi.main small{color:var(--color-primary-light)}
+.kpi.alerta .v{color:var(--color-expense)}
+/* Tipos de movimiento */
+.t-ingreso{color:var(--color-income)}.t-gasto{color:var(--color-expense)}.t-transferencia{color:var(--color-transfer)}.t-ajuste{color:var(--color-adjustment)}
+.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin-right:.4rem}
+/* Botones */
+.btn{border-radius:8px;font-weight:500}
+.btn-primary,.btn-brand{--bs-btn-color:var(--color-surface);--bs-btn-bg:var(--color-primary);--bs-btn-border-color:var(--color-primary);
+ --bs-btn-hover-color:var(--color-surface);--bs-btn-hover-bg:var(--color-primary-hover);--bs-btn-hover-border-color:var(--color-primary-hover);
+ --bs-btn-active-color:var(--color-surface);--bs-btn-active-bg:var(--color-primary-active);--bs-btn-active-border-color:var(--color-primary-active);
+ --bs-btn-focus-shadow-rgb:22,163,106;--bs-btn-disabled-bg:var(--color-primary);--bs-btn-disabled-border-color:var(--color-primary);
+ color:var(--bs-btn-color);background:var(--bs-btn-bg);border-color:var(--bs-btn-border-color)}
+.btn-brand:hover{background:var(--color-primary-hover);color:var(--color-surface);text-decoration:none}
+.btn-brand:active{background:var(--color-primary-active)}
+.btn-outline-secondary{--bs-btn-color:var(--color-text-primary);--bs-btn-bg:var(--color-surface);--bs-btn-border-color:var(--color-border);
+ --bs-btn-hover-color:var(--color-text-primary);--bs-btn-hover-bg:var(--color-surface-secondary);--bs-btn-hover-border-color:var(--color-border);
+ --bs-btn-active-color:var(--color-text-primary);--bs-btn-active-bg:var(--color-primary-light);--bs-btn-active-border-color:var(--color-primary);
+ --bs-btn-disabled-color:var(--color-text-muted);--bs-btn-disabled-bg:var(--color-surface);--bs-btn-disabled-border-color:var(--color-border);--bs-btn-focus-shadow-rgb:22,163,106}
+.btn-outline-success{--bs-btn-color:var(--color-primary-hover);--bs-btn-border-color:var(--color-primary);--bs-btn-hover-bg:var(--color-primary);--bs-btn-hover-border-color:var(--color-primary);
+ --bs-btn-hover-color:var(--color-surface);--bs-btn-active-bg:var(--color-primary-active);--bs-btn-active-border-color:var(--color-primary-active);--bs-btn-active-color:var(--color-surface);--bs-btn-focus-shadow-rgb:22,163,106}
+.btn-outline-danger{--bs-btn-color:var(--color-expense);--bs-btn-border-color:var(--color-expense);--bs-btn-hover-bg:var(--color-expense);--bs-btn-hover-border-color:var(--color-expense);--bs-btn-active-bg:var(--color-expense);--bs-btn-active-border-color:var(--color-expense);--bs-btn-focus-shadow-rgb:217,93,93}
+/* Formularios */
+.form-control,.form-select{border-color:var(--color-border);background-color:var(--color-surface);color:var(--color-text-primary)}
+.form-control:focus,.form-select:focus{border-color:var(--color-primary);box-shadow:0 0 0 .2rem var(--focus)}
+.form-control:disabled,.form-select:disabled{background:var(--color-surface-secondary);color:var(--color-text-muted)}
+.form-control::placeholder{color:var(--color-text-muted)}
+.form-check-input:checked{background-color:var(--color-primary);border-color:var(--color-primary)}
+.form-check-input:focus{border-color:var(--color-primary);box-shadow:0 0 0 .2rem var(--focus)}
+/* Alertas */
+.alert{border-radius:8px}
+.alert-success{--bs-alert-bg:var(--color-income-bg);--bs-alert-color:var(--color-primary-dark);--bs-alert-border-color:var(--color-primary)}
+.alert-danger{--bs-alert-bg:var(--color-expense-bg);--bs-alert-color:var(--color-text-primary);--bs-alert-border-color:var(--color-danger)}
+.alert-info{--bs-alert-bg:var(--color-transfer-bg);--bs-alert-color:var(--color-text-primary);--bs-alert-border-color:var(--color-info)}
+.alert-warning{--bs-alert-bg:var(--color-surface-secondary);--bs-alert-color:var(--color-text-primary);--bs-alert-border-color:var(--color-warning)}
+/* Tablas */
+.table{--bs-table-bg:transparent;--bs-table-color:var(--color-text-primary)}
+.table>:not(caption)>*>*{border-color:var(--color-border)}
+.table thead th{color:var(--color-text-secondary);font-weight:500}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+/* Etiquetas de tipo */
+.badge-t{display:inline-block;font-size:.75rem;font-weight:500;padding:.2em .55em;border-radius:6px}
+.b-ingreso{background:var(--color-income-bg);color:var(--color-income)}.b-gasto{background:var(--color-expense-bg);color:var(--color-expense)}
+.b-transferencia{background:var(--color-transfer-bg);color:var(--color-transfer)}.b-ajuste{background:var(--color-adjustment-bg);color:var(--color-adjustment)}
+.b-fijo{background:var(--color-surface-secondary);color:var(--color-text-secondary)}
+/* Calendario */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 6.5rem;gap:.35rem}
+.cal-h{font-size:.8rem;color:var(--color-text-secondary);text-align:center;font-weight:500}
+.dia{min-height:5.4rem;padding:.35rem .4rem;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);cursor:pointer;font-size:.74rem;font-variant-numeric:tabular-nums;overflow:hidden}
+.dia:hover{background:var(--color-surface-secondary)}
+.dia.vacio{background:transparent;border-color:transparent;cursor:default}
+.dia.fut{color:var(--color-text-muted);background:var(--color-surface-secondary);cursor:default}
+.dia.sel{border-color:var(--color-primary);box-shadow:0 0 0 2px var(--focus)}
+.dia .n{font-size:.85rem;font-weight:600;display:block}
+.dia.hoy .n{color:var(--color-primary-active)}
+.sem{padding:.35rem .4rem;border-radius:8px;background:var(--color-surface-secondary);font-size:.74rem;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;justify-content:center}
+.b-disp{background:var(--color-primary-light);color:var(--color-primary-active)}
+.barra{height:.6rem;background:var(--color-surface-secondary);border-radius:99px;position:relative}
+.barra>i{display:block;height:100%;border-radius:99px;background:var(--color-primary)}
+.barra>b{position:absolute;top:-.25rem;width:2px;height:1.1rem;background:var(--color-primary-dark)}
+.chip{display:inline-flex;align-items:center;gap:.4rem;padding:.25rem .6rem;border:1px solid var(--color-border);border-radius:99px;background:var(--color-surface);font-size:.85rem}
+.chip.arch{opacity:.55}
+/* Mejora visual v1.6: franja lateral, encabezados de panel e iconos circulares */
+.card.kpi.acc{border-left:5px solid var(--accent)}
+.acc-available{--accent:var(--color-accent-available)}.acc-daily{--accent:var(--color-accent-daily)}
+.acc-income{--accent:var(--color-income)}.acc-expense{--accent:var(--color-expense)}
+.panel-head{display:flex;align-items:center;gap:.65rem;padding:.65rem 1.25rem;background:var(--color-panel-header);border-bottom:1px solid var(--color-border);border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
+.panel-title{font-size:.95rem;font-weight:600}
+.ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--color-icon-bg);color:var(--color-primary-dark)}
+.ico.lg{width:42px;height:42px}
+.ico.expense{background:var(--color-icon-bg-expense);color:var(--color-expense)}

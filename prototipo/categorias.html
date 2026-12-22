@@ -1,0 +1,36 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Categorías y etiquetas · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+<h1 class="h4 mb-3">Categorías y etiquetas</h1><div id="aviso"></div><div class="row g-3"><div class="col-lg-8"><div class="card"><div class="panel-head"><span class="ico" data-ico="tag"></span><span class="panel-title">Categorías</span></div><div class="card-body">
+<div class="row g-2 mb-3 align-items-end"><div class="col-sm-4"><label class="form-label small text-secondary mb-1">Nombre</label><input id="nN" class="form-control form-control-sm"></div><div class="col-sm-2"><label class="form-label small text-secondary mb-1">Tipo</label><select id="nT" class="form-select form-select-sm"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></div><div class="col-sm-2"><label class="form-label small text-secondary mb-1">Color</label><input type="color" id="nC" value="#16A36A" class="form-control form-control-color form-control-sm w-100"></div><div class="col-sm-2"><label class="form-label small text-secondary mb-1">Clase</label><select id="nK" class="form-select form-select-sm"><option value="necesidad">Necesidad</option><option value="gusto">Gusto</option></select></div><div class="col-sm-2"><button class="btn btn-brand btn-sm w-100" id="nAdd">Agregar</button></div></div>
+<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th></th><th>Nombre</th><th>Tipo</th><th>Clasificación 50/30/20</th><th></th></tr></thead><tbody id="cats"></tbody></table></div>
+<p class="small text-secondary mt-3 mb-0">Una categoría con movimientos no se borra: se archiva. El tipo no se puede cambiar. «Ahorro» no es categoría: son transferencias.</p></div></div></div>
+<div class="col-lg-4"><div class="card"><div class="panel-head"><span class="ico" data-ico="tag"></span><span class="panel-title">Etiquetas</span></div><div class="card-body"><div class="input-group input-group-sm mb-3"><input id="eN" class="form-control" placeholder="Nueva etiqueta"><button class="btn btn-outline-secondary" id="eAdd">Agregar</button></div><div class="d-flex flex-wrap gap-2" id="tags"></div></div></div></div></div>
+</main>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('categorias');
+const $=(id)=>document.getElementById(id), HOY_ISO='2027-01-15', aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+
+const cats=[];for(const t in CATEGORIAS)CATEGORIAS[t].forEach(c=>cats.push({n:c[0],t,c:c[1],k:t==='gasto'?(NECESIDAD.includes(c[0])?'necesidad':'gusto'):'—',a:false}));
+const tags=ETIQUETAS.map(e=>({n:e[0],a:e[1]}));
+function pintar(){
+ $('cats').innerHTML=cats.map((c,i)=>`<tr class="${c.a?'text-secondary':''}"><td class="text-nowrap"><button class="btn btn-sm btn-outline-secondary py-0" data-u="${i}" title="Subir">↑</button> <button class="btn btn-sm btn-outline-secondary py-0" data-d="${i}" title="Bajar">↓</button></td>
+ <td><div class="d-flex gap-2"><input type="color" class="form-control form-control-color form-control-sm" value="${c.c}" data-c="${i}"><input class="form-control form-control-sm" value="${c.n}" data-n="${i}"></div></td>
+ <td><span class="badge-t b-${c.t}">${c.t==='gasto'?'Gasto':'Ingreso'}</span></td>
+ <td>${c.t==='gasto'?`<select class="form-select form-select-sm" data-k="${i}"><option value="necesidad" ${c.k==='necesidad'?'selected':''}>Necesidad</option><option value="gusto" ${c.k==='gusto'?'selected':''}>Gusto</option></select>`:'<span class="text-secondary">—</span>'}</td>
+ <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-x="${i}">${c.a?'Restaurar':'Archivar'}</button></td></tr>`).join('');
+ $('tags').innerHTML=tags.map((t,i)=>`<span class="chip ${t.a?'arch':''}">${t.n}<button class="btn btn-sm p-0 border-0 text-secondary" data-ta="${i}" title="${t.a?'Restaurar':'Archivar'}">${t.a?'↺':'✕'}</button></span>`).join('')}
+document.body.addEventListener('click',(e)=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ const mv=(i,j)=>{if(j<0||j>=cats.length)return;[cats[i],cats[j]]=[cats[j],cats[i]]};
+ if(d.u!==undefined)mv(+d.u,+d.u-1);if(d.d!==undefined)mv(+d.d,+d.d+1);if(d.x!==undefined)cats[d.x].a=!cats[d.x].a;if(d.ta!==undefined)tags[d.ta].a=!tags[d.ta].a;
+ if(d.u!==undefined||d.d!==undefined||d.x!==undefined||d.ta!==undefined)pintar()});
+document.body.addEventListener('change',(e)=>{const d=e.target.dataset;if(d.c!==undefined)cats[d.c].c=e.target.value;if(d.n!==undefined)cats[d.n].n=e.target.value.trim()||cats[d.n].n;if(d.k!==undefined)cats[d.k].k=e.target.value});
+$('nAdd').onclick=()=>{const n=$('nN').value.trim();if(!n)return aviso('Falta el nombre de la categoría.','danger');
+ if(cats.some(c=>c.n.toLowerCase()===n.toLowerCase()&&c.t===$('nT').value))return aviso('Ya existe una categoría con ese nombre y tipo.','danger');
+ cats.push({n,t:$('nT').value,c:$('nC').value,k:$('nT').value==='gasto'?$('nK').value:'—',a:false});$('nN').value='';$('aviso').innerHTML='';pintar()};
+$('eAdd').onclick=()=>{const n=$('eN').value.trim();if(!n||tags.some(t=>t.n.toLowerCase()===n.toLowerCase()))return;tags.push({n,a:false});$('eN').value='';pintar()};
+pintar();
+</script></body></html>

@@ -1,0 +1,26 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Respaldos · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+<h1 class="h4 mb-3">Respaldos</h1><div id="aviso"></div><div class="row g-3"><div class="col-lg-7"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="shield"></span><span class="panel-title">Respaldos guardados</span><span class="ms-auto"><button class="btn btn-brand btn-sm" id="crear">Crear respaldo</button></span></div><div class="card-body">
+<p class="small text-secondary" id="ultimo"></p><table class="table table-sm align-middle mb-0"><thead><tr><th>Archivo</th><th>Fecha</th><th class="num">Tamaño</th></tr></thead><tbody id="lista"></tbody></table></div></div></div>
+<div class="col-lg-5"><div class="card mb-3"><div class="panel-head"><span class="ico" data-ico="folder"></span><span class="panel-title">Ubicación</span></div><div class="card-body"><code>Documentos\GastosRespaldos</code><p class="small text-secondary mt-2 mb-0">Carpeta del PC fuera del proyecto. Para tener una copia extra, cópiala a un disco externo. No se usa la nube.</p></div></div>
+<div class="card mb-3"><div class="panel-head"><span class="ico" data-ico="list"></span><span class="panel-title">Cómo restaurar</span></div><div class="card-body"><ol class="small mb-0 ps-3"><li>Cierra la app.</li><li>Elige el archivo de respaldo que quieres recuperar.</li><li>Reemplaza el archivo <code>db.sqlite3</code> del proyecto por esa copia (renómbrala a <code>db.sqlite3</code>).</li><li>Vuelve a abrir la app.</li></ol></div></div>
+<div class="alert alert-warning small mb-0">No hay papelera ni deshacer: un borrado confirmado solo se recupera desde un respaldo. Al iniciar, si el último respaldo tiene más de 7 días, se crea uno nuevo automáticamente.</div></div></div>
+</main>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('respaldos');
+const $=(id)=>document.getElementById(id), HOY_ISO='2027-01-15', aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+
+const lista=RESPALDOS.map(r=>({a:r[0],f:r[1],t:r[2]}));
+function pintar(){lista.sort((a,b)=>b.f.localeCompare(a.f));
+ $('lista').innerHTML=lista.map(r=>`<tr><td><code>${r.a}</code></td><td>${fmtFecha(r.f)}</td><td class="num">${r.t}</td></tr>`).join('');
+ const dias=Math.round((new Date(2027,0,15)-new Date(...lista[0].f.split('-').map((x,i)=>i===1?x-1:+x)))/864e5);
+ $('ultimo').textContent=dias===0?'Último respaldo: hoy.':`Último respaldo: hace ${dias} días.`}
+$('crear').onclick=()=>{const n=`respaldo_${HOY_ISO}.sqlite3`;
+ if(lista.some(r=>r.a===n))return aviso(`Ya existe el respaldo de hoy (${n}); se reemplazaría por uno nuevo.`,'warning');
+ lista.push({a:n,f:HOY_ISO,t:'160 KB'});pintar();aviso(`Prototipo: se crearía el respaldo ${n} en la carpeta de respaldos.`,'success')};
+pintar();
+</script></body></html>

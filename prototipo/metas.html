@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metas · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+<h1 class="h4 mb-3">Metas</h1><div id="aviso"></div><div class="d-flex justify-content-end mb-3"><button class="btn btn-brand" id="nueva">+ Nueva meta</button></div><div class="row g-3" id="lista"></div>
+<p class="small text-secondary mt-3">El avance es la suma de las transferencias asociadas a cada meta. Para aportar, usa «Transferir» en Cuentas y elige la meta.</p>
+</main><div class="modal fade" id="mN" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Nueva meta</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><div id="nErr"></div><div class="row g-2"><div class="col-12"><label class="form-label small">Nombre</label><input id="nN" class="form-control"></div><div class="col-6"><label class="form-label small">Monto objetivo</label><input type="number" min="1" step="1" id="nO" class="form-control"></div><div class="col-6"><label class="form-label small">Fecha objetivo (opcional)</label><input type="date" id="nF" class="form-control"></div></div></div><div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="nOk">Crear meta</button></div></div></div></div>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('metas');
+const $=(id)=>document.getElementById(id), HOY_ISO='2027-01-15', aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+
+const metas=METAS.map(m=>({nombre:m[0],obj:m[1],fecha:m[2]}));
+function pintar(){$('lista').innerHTML=metas.map(m=>{const ap=MOVS.filter(x=>x.tipo==='transferencia'&&x.meta===m.nombre).sort((a,b)=>b.fecha.localeCompare(a.fecha)),t=ap.reduce((s,x)=>s+x.monto,0),pc=Math.min(100,Math.round(t/m.obj*100));
+ return `<div class="col-md-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between"><div class="card-title mb-1">${m.nombre}</div><span class="fw-semibold">${pc}%</span></div>
+ <div class="barra mb-2"><i style="width:${pc}%"></i></div><div class="d-flex justify-content-between small mb-3"><span>${peso(t)} de ${peso(m.obj)}</span><span class="text-secondary">${m.fecha?'Para el '+fmtFecha(m.fecha):'Sin fecha objetivo'}</span></div>
+ <div class="small text-secondary mb-1">Aportes</div>${ap.length?'<ul class="list-unstyled small mb-0">'+ap.map(x=>`<li class="d-flex justify-content-between py-1 border-top"><span>${fmtFecha(x.fecha)} · ${x.cuenta} → ${x.destino}</span><b class="t-transferencia">${peso(x.monto)}</b></li>`).join('')+'</ul>':'<div class="small text-secondary">Aún sin aportes.</div>'}</div></div></div>`}).join('')}
+const mN=new bootstrap.Modal($('mN'));$('nueva').onclick=()=>{$('nErr').innerHTML='';['nN','nO','nF'].forEach(i=>$(i).value='');mN.show()};
+$('nOk').onclick=()=>{const o=$('nO').value,n=$('nN').value.trim();if(!n)return $('nErr').innerHTML='<div class="alert alert-danger py-2">Falta el nombre.</div>';
+ if(!(parseInt(o)>0&&String(parseInt(o))===o))return $('nErr').innerHTML='<div class="alert alert-danger py-2">El objetivo debe ser un entero mayor a 0.</div>';
+ metas.push({nombre:n,obj:+o,fecha:$('nF').value});mN.hide();pintar()};
+pintar();
+</script></body></html>

@@ -1,0 +1,37 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planificado · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+<h1 class="h4 mb-3">Planificado</h1><div id="aviso"></div>
+<div class="card mb-3"><div class="panel-head"><span class="ico" data-ico="clock"></span><span class="panel-title">Pendientes de confirmar este mes</span></div><div class="card-body"><div id="pend"></div></div></div>
+<div class="card mb-3"><div class="panel-head"><span class="ico" data-ico="repeat"></span><span class="panel-title">Movimientos recurrentes</span></div><div class="card-body"><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Nombre</th><th>Tipo</th><th class="num">Monto</th><th>Frecuencia</th><th>Próximo</th><th>Cuenta · categoría</th><th></th><th>Activo</th></tr></thead><tbody id="recs"></tbody></table></div></div></div>
+<div class="card"><div class="panel-head"><span class="ico" data-ico="card"></span><span class="panel-title">Suscripciones</span></div><div class="card-body"><table class="table table-sm align-middle mb-0"><thead><tr><th>Nombre</th><th class="num">Costo mensual</th><th class="num">Costo anual</th></tr></thead><tbody id="susc"></tbody></table></div></div>
+</main><div class="modal fade" id="mC" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Confirmar pago</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><div id="cErr"></div><p class="mb-2" id="cT"></p><div class="row g-2"><div class="col-6"><label class="form-label small">Monto</label><input type="number" min="1" step="1" id="cM" class="form-control"></div><div class="col-6"><label class="form-label small">Fecha</label><input type="date" id="cF" max="2027-01-15" class="form-control"></div></div></div><div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="cOk">Confirmar</button></div></div></div></div>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('planificado');
+const $=(id)=>document.getElementById(id), HOY_ISO='2027-01-15', aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+
+const recs=RECURRENTES.map(r=>({...r})), FIN='2027-01-31', nom={mensual:'Mensual',semanal:'Semanal',quincenal:'Quincenal',anual:'Anual'};
+const ymd=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function avanzar(r){const [y,m,d]=r.prox.split('-').map(Number);
+ if(r.frec==='semanal'||r.frec==='quincenal')r.prox=ymd(new Date(y,m-1,d+(r.frec==='semanal'?7:15)));
+ else{const k=r.frec==='anual'?12:1,t=new Date(y,m-1+k,1),u=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();r.prox=ymd(new Date(t.getFullYear(),t.getMonth(),Math.min(r.dia,u)))}}
+const sg=(r)=>r.tipo==='gasto'?-r.monto:r.monto, mes=(r)=>r.frec==='mensual'?r.monto:r.frec==='anual'?r.monto/12:r.frec==='semanal'?r.monto*52/12:r.monto*2;
+function pintar(){
+ const p=recs.filter(r=>r.activo&&r.prox<=FIN).sort((a,b)=>a.prox.localeCompare(b.prox));
+ $('pend').innerHTML=p.length?'<ul class="list-unstyled mb-0">'+p.map(r=>`<li class="d-flex justify-content-between align-items-center py-2 border-bottom"><span>${r.nombre}<br><small class="text-secondary">Vence ${fmtFecha(r.prox)} · ${r.cuenta}</small></span><span class="text-nowrap"><b class="me-3 t-${r.tipo}">${peso(sg(r),true)}</b><button class="btn btn-sm btn-outline-success" data-c="${r.nombre}">Confirmar</button> <button class="btn btn-sm btn-outline-secondary" data-o="${r.nombre}">Omitir</button></span></li>`).join('')+'</ul>':'<p class="text-secondary mb-0">No hay pagos pendientes este mes.</p>';
+ $('recs').innerHTML=recs.map(r=>`<tr class="${r.activo?'':'text-secondary'}"><td>${r.nombre}</td><td><span class="badge-t b-${r.tipo}">${r.tipo==='gasto'?'Gasto':'Ingreso'}</span></td><td class="num">${peso(r.monto)}</td><td>${nom[r.frec]}</td><td>${fmtFecha(r.prox)}</td><td>${r.cuenta} · ${r.cat}</td><td>${r.nat==='fijo'?'<span class="badge-t b-fijo">Fijo</span>':''} ${r.susc?'<span class="badge-t b-disp">Suscripción</span>':''}</td><td><input type="checkbox" class="form-check-input" data-a="${r.nombre}" ${r.activo?'checked':''}></td></tr>`).join('');
+ const s=recs.filter(r=>r.susc&&r.activo),tm=s.reduce((a,r)=>a+mes(r),0);
+ $('susc').innerHTML=s.map(r=>`<tr><td>${r.nombre}</td><td class="num">${peso(mes(r))}</td><td class="num">${peso(mes(r)*12)}</td></tr>`).join('')+`<tr class="fw-semibold"><td>Total</td><td class="num">${peso(tm)}</td><td class="num">${peso(tm*12)}</td></tr>`}
+const mC=new bootstrap.Modal($('mC'));let cur=null;
+document.body.addEventListener('click',(e)=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.c){cur=recs.find(r=>r.nombre===b.dataset.c);$('cErr').innerHTML='';$('cM').value=cur.monto;$('cF').value=cur.prox>HOY_ISO?HOY_ISO:cur.prox;$('cT').textContent=cur.nombre+' · '+cur.cat;mC.show()}
+ if(b.dataset.o){const r=recs.find(x=>x.nombre===b.dataset.o);avanzar(r);pintar();aviso(`Prototipo: «${r.nombre}» omitido; próximo vencimiento ${fmtFecha(r.prox)}.`,'info')}});
+document.body.addEventListener('change',(e)=>{if(e.target.dataset.a){recs.find(r=>r.nombre===e.target.dataset.a).activo=e.target.checked;pintar()}});
+$('cOk').onclick=()=>{const m=$('cM').value,f=$('cF').value,err=(t)=>$('cErr').innerHTML=`<div class="alert alert-danger py-2">${t}</div>`;
+ if(!(parseInt(m)>0&&String(parseInt(m))===m))return err('El monto debe ser un entero mayor a 0.');if(!f||f>HOY_ISO)return err('La fecha no puede ser futura.');
+ avanzar(cur);mC.hide();pintar();aviso(`Prototipo: se crearía el movimiento «${cur.nombre}» por ${peso(+m)} el ${fmtFecha(f)}. Próximo vencimiento: ${fmtFecha(cur.prox)}.`,'success')};
+pintar();
+</script></body></html>

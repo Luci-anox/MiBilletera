@@ -1,0 +1,67 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuentas · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h1 class="h4 mb-0">Cuentas</h1>
+  <div class="d-flex gap-2"><button class="btn btn-outline-secondary" id="bAjuste">Ajustar saldo</button><button class="btn btn-brand" id="bTransf">Transferir</button></div></div>
+ <div id="aviso"></div>
+ <div class="row g-3 mb-3">
+  <div class="col-md-6"><div class="card kpi main"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Dinero disponible (efectivo + débito)</small><div class="v" id="kD"></div></div><span class="ico lg" data-ico="wallet"></span></div></div></div>
+  <div class="col-md-6"><div class="card kpi acc acc-daily"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Total con ahorro</small><div class="v" id="kT"></div></div><span class="ico lg" data-ico="trend"></span></div></div></div>
+ </div>
+ <div class="row g-3 mb-3" id="lista"></div>
+ <div class="card"><div class="panel-head"><span class="ico" data-ico="swap"></span><span class="panel-title">Transferencias y ajustes</span></div><div class="card-body">
+  <table class="table table-sm align-middle mb-0"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="num">Monto</th></tr></thead><tbody id="hist"></tbody></table>
+  <p class="small text-secondary mt-3 mb-0">Las transferencias y los ajustes no cuentan como ingresos ni gastos.</p></div></div>
+</main>
+<div class="modal fade" id="mT" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Transferir entre cuentas</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="tErr"></div><div class="row g-2">
+  <div class="col-6"><label class="form-label small">Origen</label><select id="tO" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small">Destino</label><select id="tD" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small">Monto</label><input type="number" min="1" step="1" id="tM" class="form-control"></div>
+  <div class="col-6"><label class="form-label small">Fecha</label><input type="date" id="tF" max="2027-01-15" value="2027-01-15" class="form-control"></div>
+  <div class="col-12 d-none" id="tMetaBox"><label class="form-label small">Asociar a una meta (opcional)</label><select id="tMeta" class="form-select"></select></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="tOk">Transferir</button></div></div></div></div>
+<div class="modal fade" id="mA" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Ajustar saldo</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="aErr"></div><div class="row g-2">
+  <div class="col-6"><label class="form-label small">Cuenta</label><select id="aC" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small">Saldo según la app</label><input id="aAct" class="form-control" disabled></div>
+  <div class="col-12"><label class="form-label small">Saldo real</label><input type="number" min="0" step="1" id="aR" class="form-control"></div>
+  <div class="col-12"><div class="small" id="aDif"></div></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="aOk" disabled>Guardar ajuste</button></div></div></div></div>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('cuentas');
+const $=(id)=>document.getElementById(id), HOY_ISO='2027-01-15';
+const cuentas=CUENTAS.map(c=>({...c})), hist=MOVS.filter(m=>m.tipo==='transferencia'||m.tipo==='ajuste').map(m=>({...m}));
+const get=(n)=>cuentas.find(c=>c.nombre===n), nombres=cuentas.map(c=>`<option>${c.nombre}</option>`).join('');
+['tO','tD','aC'].forEach(i=>$(i).innerHTML=nombres);$('tD').value='Ahorro';
+$('tMeta').innerHTML='<option value="">Sin meta</option>'+METAS.map(m=>`<option>${m[0]}</option>`).join('');
+const aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+function pintar(){
+ $('kD').textContent=peso(cuentas.filter(c=>c.disp).reduce((s,c)=>s+c.saldo,0));$('kT').textContent=peso(cuentas.reduce((s,c)=>s+c.saldo,0));
+ $('lista').innerHTML=cuentas.map(c=>`<div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between align-items-start"><div class="card-title mb-0">${c.nombre}</div><span class="badge-t ${c.disp?'b-disp':'b-fijo'}">${c.disp?'Disponible':'No disponible'}</span></div><small class="text-secondary text-capitalize">${c.tipo}</small><div class="kpi mt-2"><div class="v">${peso(c.saldo)}</div></div></div></div></div>`).join('');
+ $('hist').innerHTML=hist.sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(m=>`<tr><td>${fmtFecha(m.fecha)}</td><td><span class="badge-t b-${m.tipo}">${m.tipo==='ajuste'?'Ajuste':'Transferencia'}</span></td>
+  <td>${m.cuenta}${m.destino?' → '+m.destino:''}${m.meta?' · meta: '+m.meta:''}<br><small class="text-secondary">${m.nota}</small></td><td class="num fw-semibold t-${m.tipo}">${m.tipo==='ajuste'?peso(montoMov(m),true):peso(m.monto)}</td></tr>`).join('');}
+const mT=new bootstrap.Modal($('mT')),mA=new bootstrap.Modal($('mA'));
+$('bTransf').onclick=()=>{$('tErr').innerHTML='';$('tM').value='';metaBox();mT.show()};
+const metaBox=()=>$('tMetaBox').classList.toggle('d-none',!(get($('tD').value)||{}).tipo||get($('tD').value).tipo!=='ahorro');
+$('tD').onchange=metaBox;
+$('tOk').onclick=()=>{const o=$('tO').value,d=$('tD').value,m=$('tM').value,f=$('tF').value,err=(t)=>$('tErr').innerHTML=`<div class="alert alert-danger py-2">${t}</div>`;
+ if(o===d)return err('El origen y el destino deben ser distintos.');
+ if(!(parseInt(m)>0&&String(parseInt(m))===m))return err('El monto debe ser un entero mayor a 0.');
+ if(!f||f>HOY_ISO)return err('La fecha no puede ser futura.');
+ get(o).saldo-=+m;get(d).saldo+=+m;const meta=get(d).tipo==='ahorro'?$('tMeta').value:'';
+ hist.push({fecha:f,tipo:'transferencia',monto:+m,cuenta:o,destino:d,nota:'',meta});mT.hide();pintar();aviso(`Prototipo: se transfirieron ${peso(+m)} de ${o} a ${d}. No cuenta como ingreso ni gasto.`,'success')};
+function dif(){const c=get($('aC').value),r=$('aR').value;$('aAct').value=peso(c.saldo);
+ if(r===''||parseInt(r)<0){$('aDif').textContent='';$('aOk').disabled=true;return null}
+ const d=+r-c.saldo;$('aDif').innerHTML=d===0?'El saldo ya coincide.':`Diferencia: <b class="${d>0?'t-ingreso':'t-gasto'}">${peso(d,true)}</b>. Se guardará como ajuste, no como ingreso ni gasto.`;$('aOk').disabled=d===0;return d}
+$('bAjuste').onclick=()=>{$('aErr').innerHTML='';$('aR').value='';dif();mA.show()};
+$('aC').onchange=dif;$('aR').oninput=dif;
+$('aOk').onclick=()=>{const d=dif(),c=get($('aC').value);if(!d)return;
+ c.saldo+=d;hist.push({fecha:HOY_ISO,tipo:'ajuste',monto:Math.abs(d),neg:d<0,cuenta:c.nombre,destino:'',nota:'Ajuste de saldo'});mA.hide();pintar();aviso(`Prototipo: ajuste de ${peso(d,true)} en ${c.nombre}.`,'success')};
+pintar();
+</script></body></html>

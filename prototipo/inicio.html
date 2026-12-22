@@ -1,0 +1,52 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inicio · Mi Billetera</title>
+<link rel="icon" href="static/img/logo.png"><link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex align-items-center justify-content-between mb-3">
+  <div class="d-flex align-items-center gap-2"><button class="btn btn-sm btn-outline-secondary">◀</button><h1 class="h4 mb-0">Enero 2027</h1><button class="btn btn-sm btn-outline-secondary">▶</button></div>
+  <a href="registro.html" class="btn btn-brand">+ Registrar día</a></div>
+ <div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card kpi main h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Disponible</small><div class="v" id="disp"></div><small id="total"></small></div><span class="ico lg" data-ico="wallet"></span></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi acc acc-daily h-100" id="libreCard"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Libre por día</small><div class="v" id="libre"></div><small id="libreNota"></small></div><span class="ico lg" data-ico="calendar"></span></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi acc acc-income h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Ingresos del mes</small><div class="v t-ingreso" id="ing"></div></div><span class="ico lg" data-ico="up"></span></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi acc acc-expense h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Gastos del mes</small><div class="v t-gasto" id="gas"></div><small id="bal"></small></div><span class="ico lg expense" data-ico="down"></span></div></div></div>
+ </div>
+ <div class="row g-3 mb-3">
+  <div class="col-lg-5"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Gastos por categoría</span></div><div class="card-body">
+   <div class="row align-items-center"><div class="col-6"><canvas id="dona"></canvas></div><div class="col-6 small" id="leyenda"></div></div></div></div></div>
+  <div class="col-md-6 col-lg-4"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="card"></span><span class="panel-title">Próximos pagos</span></div><div class="card-body"><ul class="list-unstyled mb-2" id="prox"></ul><small class="text-secondary" id="proxNota"></small></div></div></div>
+  <div class="col-md-6 col-lg-3"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="calendar"></span><span class="panel-title">Días sin registrar</span></div><div class="card-body"><ul class="list-unstyled mb-0" id="sinreg"></ul></div></div></div>
+ </div>
+ <div class="card"><div class="panel-head"><span class="ico" data-ico="clock"></span><span class="panel-title">Últimos movimientos</span></div><div class="card-body">
+  <table class="table table-sm align-middle mb-0"><tbody id="ult"></tbody></table></div></div>
+</main>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/chartjs/chart.umd.min.js"></script>
+<script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('inicio');
+const $=(id)=>document.getElementById(id), iso=(d)=>d.toISOString().slice(0,10);
+const disp=CUENTAS.filter(c=>c.disp).reduce((s,c)=>s+c.saldo,0), total=CUENTAS.reduce((s,c)=>s+c.saldo,0);
+const pend=PENDIENTES.reduce((s,p)=>s+p.monto,0), real=disp-pend;
+const restan=new Date(2027,1,0).getDate()-HOY.getDate()+1, libre=Math.max(0,Math.floor(real/restan));
+const suma=(t)=>MOVS.filter(m=>m.tipo===t).reduce((s,m)=>s+m.monto,0), ing=suma('ingreso'), gas=suma('gasto');
+$('disp').textContent=peso(disp);$('total').textContent='Total con ahorro: '+peso(total);
+$('libre').textContent=peso(libre);$('libreNota').textContent=`Disponible real ${peso(real)} ÷ ${restan} días`;
+if(libre<=0)$('libreCard').classList.add('alerta');
+$('ing').textContent=peso(ing,true);$('gas').textContent=peso(-gas);$('bal').textContent='Balance '+peso(ing-gas,true);
+// dona
+const porCat={};MOVS.filter(m=>m.tipo==='gasto').forEach(m=>porCat[m.cat]=(porCat[m.cat]||0)+m.monto);
+const cats=Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
+new Chart($('dona'),{type:'doughnut',data:{labels:cats.map(c=>c[0]),datasets:[{data:cats.map(c=>c[1]),backgroundColor:cats.map(c=>colorCat(c[0])),borderColor:cssVar('--color-surface'),borderWidth:2}]},
+ options:{cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+peso(c.parsed)}}}}});
+$('leyenda').innerHTML=cats.map(c=>`<div class="d-flex justify-content-between mb-1"><span><i class="dot" style="background:${colorCat(c[0])}"></i>${c[0]}</span><b>${Math.round(c[1]/gas*100)}%</b></div>`).join('');
+// próximos pagos
+$('prox').innerHTML=PENDIENTES.map(p=>`<li class="d-flex justify-content-between align-items-center py-2 border-bottom"><span>${p.nombre}<br><small class="text-secondary">${p.dia}</small></span><span><b class="me-2">${peso(-p.monto)}</b><button class="btn btn-sm btn-outline-success">Confirmar</button></span></li>`).join('');
+$('proxNota').textContent='Pendientes del mes: '+peso(pend);
+// días sin registrar (últimos 14 hasta ayer)
+const con=new Set([...MOVS.map(m=>m.fecha),...SIN_GASTOS]), faltan=[];
+for(let i=1;i<=14;i++){const d=new Date(HOY);d.setDate(d.getDate()-i);if(!con.has(iso(d)))faltan.push(iso(d))}
+$('sinreg').innerHTML=faltan.slice(0,5).map(f=>`<li class="d-flex justify-content-between py-1"><span>${fmtFecha(f)}</span><a href="registro.html?fecha=${f}">Completar</a></li>`).join('')+(faltan.length>5?`<li class="text-secondary small pt-1">y ${faltan.length-5} más</li>`:'');
+// últimos movimientos
+$('ult').innerHTML=MOVS.slice(0,6).map(m=>`<tr><td>${fmtFecha(m.fecha)}</td><td><i class="dot" style="background:${colorCat(m.cat)}"></i>${m.cat}<br><small class="text-secondary">${m.nota}</small></td><td>${m.cuenta}</td><td class="num fw-semibold t-${m.tipo}">${peso(m.tipo==='gasto'?-m.monto:m.monto,true)}</td></tr>`).join('');
+</script></body></html>

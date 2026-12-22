@@ -1,0 +1,39 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resumen anual · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex align-items-center gap-2 mb-3"><button class="btn btn-sm btn-outline-secondary">◀</button><h1 class="h4 mb-0">Resumen anual 2027</h1><button class="btn btn-sm btn-outline-secondary">▶</button></div>
+ <div class="alert alert-info py-2 small">Prototipo: enero sale de los datos de ejemplo; febrero a diciembre son cifras ficticias solo para ver el diseño.</div>
+ <div class="card mb-3"><div class="card-body"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Mes</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Balance</th><th class="num">Acumulado</th></tr></thead><tbody id="filas"></tbody>
+  <tfoot id="pie" class="fw-semibold"></tfoot></table></div></div></div>
+ <div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="bars"></span><span class="panel-title">Ingresos y gastos por mes</span></div><div class="card-body"><canvas id="barras" height="220"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="trend"></span><span class="panel-title">Evolución del dinero</span><span class="ms-auto"><select id="ver" class="form-select form-select-sm w-auto"><option>Total</option><option>Efectivo</option><option>Débito</option><option>Ahorro</option></select></span></div><div class="card-body"><canvas id="linea" height="220"></canvas></div></div></div>
+ </div>
+</main>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/chartjs/chart.umd.min.js"></script>
+<script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('anual');
+const $=(id)=>document.getElementById(id), MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const sum=(t)=>MOVS.filter(m=>m.tipo===t).reduce((a,m)=>a+m.monto,0);
+const ING=[sum('ingreso'),130000,140000,135000,150000,128000,145000,138000,142000,150000,136000,160000];
+const GAS=[sum('gasto'),125000,132000,128000,141000,120000,139000,131000,138000,129000,133000,152000];
+let acum=0;const BAL=ING.map((v,i)=>v-GAS[i]),ACU=BAL.map(b=>acum+=b);
+$('filas').innerHTML=MES.map((m,i)=>`<tr><td>${m}${i===0?' <small class="text-secondary">(al 15/01)</small>':''}</td><td class="num t-ingreso">${peso(ING[i])}</td><td class="num t-gasto">${peso(-GAS[i])}</td><td class="num fw-semibold t-${BAL[i]>=0?'ingreso':'gasto'}">${peso(BAL[i],true)}</td><td class="num">${peso(ACU[i])}</td></tr>`).join('');
+const tI=ING.reduce((a,b)=>a+b),tG=GAS.reduce((a,b)=>a+b),n=ING.filter((v,i)=>v||GAS[i]).length;
+$('pie').innerHTML=`<tr><td>Total del año</td><td class="num t-ingreso">${peso(tI)}</td><td class="num t-gasto">${peso(-tG)}</td><td class="num">${peso(tI-tG,true)}</td><td></td></tr>
+<tr class="text-secondary fw-normal"><td>Promedio mensual</td><td class="num">${peso(tI/n)}</td><td class="num">${peso(-tG/n)}</td><td class="num">${peso((tI-tG)/n,true)}</td><td></td></tr>`;
+const v=cssVar, fmt={callbacks:{label:(c)=>' '+c.dataset.label+': '+peso(c.parsed.y)}}, ejeY={ticks:{callback:(x)=>peso(x)}}, ab=MES.map(m=>m.slice(0,3));
+new Chart($('barras'),{type:'bar',data:{labels:ab,datasets:[{label:'Ingresos',data:ING,backgroundColor:v('--color-income'),borderRadius:4},{label:'Gastos',data:GAS,backgroundColor:v('--color-expense'),borderRadius:4}]},
+ options:{plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8}},tooltip:fmt},scales:{y:ejeY,x:{grid:{display:false}}}}});
+// Evolución: enero = saldos de ejemplo; desde febrero el neto entra a Débito y se ahorran $10.000 por mes
+const ef=CUENTAS[0].saldo,de=CUENTAS[1].saldo,ah=CUENTAS[2].saldo;let cn=0;
+const S={Efectivo:[],Débito:[],Ahorro:[],Total:[]};
+for(let k=0;k<12;k++){if(k>0)cn+=BAL[k];const d=de+cn-10000*k,a=ah+10000*k;S.Efectivo.push(ef);S.Débito.push(d);S.Ahorro.push(a);S.Total.push(ef+d+a)}
+const linea=new Chart($('linea'),{type:'line',data:{labels:ab,datasets:[{label:'Total',data:S.Total,borderColor:v('--color-primary'),backgroundColor:v('--color-primary-light'),fill:true,tension:.3,pointRadius:3}]},
+ options:{plugins:{legend:{display:false},tooltip:fmt},scales:{y:ejeY,x:{grid:{display:false}}}}});
+$('ver').onchange=(e)=>{linea.data.datasets[0].data=S[e.target.value];linea.data.datasets[0].label=e.target.value;linea.update()};
+</script></body></html>

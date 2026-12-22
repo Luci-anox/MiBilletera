@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>50/30/20 y proyección · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+<h1 class="h4 mb-3">50/30/20 y proyección · Enero 2027</h1><div id="aviso"></div><div class="row g-3"><div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Reparto de los ingresos del mes</span></div><div class="card-body"><div id="rep"></div><p class="small text-secondary mb-0 mt-3" id="repNota"></p></div></div></div>
+<div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="trend"></span><span class="panel-title">Proyección de fin de mes</span></div><div class="card-body"><table class="table table-sm mb-2"><tbody id="proy"></tbody></table><p class="small text-secondary mb-0">Saldo proyectado = disponible hoy + ingresos pendientes − gastos pendientes − (promedio diario de gasto variable × días restantes).</p></div></div></div></div>
+</main>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('reparto');
+const $=(id)=>document.getElementById(id), HOY_ISO='2027-01-15', aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+
+const ing=MOVS.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+m.monto,0), g=MOVS.filter(m=>m.tipo==='gasto');
+const nec=g.filter(m=>NECESIDAD.includes(m.cat)).reduce((a,m)=>a+m.monto,0), gus=g.filter(m=>!NECESIDAD.includes(m.cat)).reduce((a,m)=>a+m.monto,0);
+const aho=MOVS.filter(m=>m.tipo==='transferencia'&&m.destino==='Ahorro').reduce((a,m)=>a+m.monto,0)-MOVS.filter(m=>m.tipo==='transferencia'&&m.cuenta==='Ahorro').reduce((a,m)=>a+m.monto,0);
+$('rep').innerHTML=ing?[['Necesidades',nec,50],['Gustos',gus,30],['Ahorro',aho,20]].map(([n,v,o])=>{const p=v/ing*100;return `<div class="mb-3"><div class="d-flex justify-content-between small mb-1"><span>${n} · ${peso(v)}</span><span><b>${p.toFixed(0)}%</b> <span class="text-secondary">de ${o}% ideal</span></span></div><div class="barra"><i style="width:${Math.min(100,p)}%"></i><b style="left:${o}%"></b></div></div>`}).join(''):'<p class="text-secondary">Aún no hay ingresos este mes.</p>';
+$('repNota').textContent='Base: ingresos del mes '+peso(ing)+'. La marca oscura indica la meta 50/30/20.';
+const disp=CUENTAS.filter(c=>c.disp).reduce((a,c)=>a+c.saldo,0), pI=0, pG=PENDIENTES.reduce((a,p)=>a+p.monto,0);
+const fijo=['Arriendo','Beca arriendo','Junaeb','Mensualidades y suscripciones'], vari=g.filter(m=>!fijo.includes(m.cat)).reduce((a,m)=>a+m.monto,0);
+const prom=Math.floor(vari/15), rest=17, fin=disp+pI-pG-prom*rest;
+const fila=(t,v,c)=>`<tr><td>${t}</td><td class="num ${c||''}">${v}</td></tr>`;
+$('proy').innerHTML=fila('Disponible hoy',peso(disp))+fila('Ingresos planificados pendientes',peso(pI,true),'t-ingreso')+fila('Gastos planificados pendientes',peso(-pG),'t-gasto')+fila(`Gasto variable: ${peso(prom)}/día × ${rest} días`,peso(-prom*rest),'t-gasto')+`<tr class="fw-semibold"><td>Saldo proyectado al 31/01</td><td class="num ${fin<0?'t-gasto':''}">${peso(fin)}</td></tr>`;
+</script></body></html>

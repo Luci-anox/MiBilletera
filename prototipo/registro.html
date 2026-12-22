@@ -1,0 +1,56 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registrar día · Mi Billetera</title>
+<link rel="icon" href="static/img/logo.png"><link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2"><h1 class="h4 mb-0">Registrar día</h1><input type="date" id="fecha" class="form-control" style="width:11rem"></div>
+  <button class="btn btn-outline-secondary" id="sinGastos">Día sin gastos</button></div>
+ <div id="aviso"></div>
+ <div class="card"><div class="card-body">
+  <div class="table-responsive"><table class="table align-middle">
+   <thead><tr class="small text-secondary"><th>Tipo</th><th>Monto</th><th>Categoría</th><th>Cuenta</th><th>Nota</th><th>Fijo</th><th></th></tr></thead>
+   <tbody id="lineas"></tbody></table></div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+   <button class="btn btn-outline-secondary btn-sm" id="agregar">+ Agregar línea</button>
+   <div><span class="me-3">Ingresos <b class="t-ingreso" id="tIng">$0</b></span><span class="me-3">Gastos <b class="t-gasto" id="tGas">$0</b></span>
+   <button class="btn btn-brand" id="guardar">Guardar todo</button></div></div>
+ </div></div>
+</main>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('registro');
+const $=(id)=>document.getElementById(id), hoyIso='2027-01-15';
+const f=$('fecha');f.max=hoyIso;f.value=new URLSearchParams(location.search).get('fecha')||hoyIso;
+const aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+const opts=(a)=>a.map(x=>`<option>${x}</option>`).join('');
+function linea(){
+ const tr=document.createElement('tr');
+ tr.innerHTML=`<td><select class="form-select form-select-sm t"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></td>
+ <td><input type="number" min="1" step="1" class="form-control form-control-sm m" style="width:7.5rem"></td>
+ <td><select class="form-select form-select-sm c"></select></td>
+ <td><select class="form-select form-select-sm u">${opts(CUENTAS.map(c=>c.nombre))}</select></td>
+ <td><input class="form-control form-control-sm n" placeholder="Opcional"></td>
+ <td><input type="checkbox" class="form-check-input fj"></td>
+ <td><button class="btn btn-sm btn-outline-danger x" title="Quitar línea">✕</button></td>`;
+ const t=tr.querySelector('.t'),c=tr.querySelector('.c');
+ const cargar=()=>{c.innerHTML='<option value="">Elegir…</option>'+opts(CATEGORIAS[t.value].map(x=>x[0]))};
+ t.onchange=()=>{cargar();suma()};cargar();
+ tr.querySelector('.x').onclick=()=>{tr.remove();suma()};
+ tr.querySelector('.m').oninput=suma;
+ $('lineas').appendChild(tr);
+}
+function suma(){let i=0,g=0;document.querySelectorAll('#lineas tr').forEach(r=>{const v=parseInt(r.querySelector('.m').value)||0;r.querySelector('.t').value==='gasto'?g+=v:i+=v});
+ $('tIng').textContent=peso(i);$('tGas').textContent=peso(g)}
+$('agregar').onclick=linea;linea();
+$('sinGastos').onclick=()=>aviso(`Prototipo: se marcaría ${fmtFecha(f.value)} como «día sin gastos».`,'info');
+$('guardar').onclick=()=>{
+ if(!f.value||f.value>hoyIso)return aviso('La fecha no puede ser futura.','danger');
+ const rows=[...document.querySelectorAll('#lineas tr')];let n=0;
+ for(const r of rows){const m=r.querySelector('.m').value,c=r.querySelector('.c').value;
+  if(!m&&!c)continue;
+  if(!(parseInt(m)>0&&String(parseInt(m))===m))return aviso('El monto debe ser un entero mayor a 0.','danger');
+  if(!c)return aviso('Falta la categoría en una línea.','danger');n++}
+ n?aviso(`Prototipo: se guardarían ${n} movimiento(s) con fecha ${fmtFecha(f.value)}.`,'success'):aviso('No hay líneas para guardar.','warning');
+};
+</script></body></html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendario · Mi Billetera</title><link rel="icon" href="static/img/logo.png">
+<link rel="stylesheet" href="static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex align-items-center justify-content-between mb-3">
+  <div class="d-flex align-items-center gap-2"><button class="btn btn-sm btn-outline-secondary">◀</button><h1 class="h4 mb-0">Enero 2027</h1><button class="btn btn-sm btn-outline-secondary">▶</button></div>
+  <a href="registro.html" class="btn btn-brand">+ Registrar día</a></div>
+ <div class="row g-3">
+  <div class="col-lg-8"><div class="card"><div class="card-body">
+   <div class="cal mb-1"><div class="cal-h">Lun</div><div class="cal-h">Mar</div><div class="cal-h">Mié</div><div class="cal-h">Jue</div><div class="cal-h">Vie</div><div class="cal-h">Sáb</div><div class="cal-h">Dom</div><div class="cal-h">Semana</div></div>
+   <div class="cal" id="grid"></div>
+   <div class="small mt-3 d-flex justify-content-between"><span class="text-secondary">Semanas de lunes a domingo, cortadas en los límites del mes.</span><span><span class="me-3">Ingresos <b class="t-ingreso" id="mIng"></b></span><span>Gastos <b class="t-gasto" id="mGas"></b></span></span></div>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="calendar"></span><span class="panel-title" id="dTit"></span></div><div class="card-body"><div id="dLista"></div><div id="dAcc" class="mt-3"></div></div></div></div>
+ </div>
+</main>
+<script src="static/bootstrap/bootstrap.bundle.min.js"></script><script src="static/js/datos.js"></script><script src="static/js/app.js"></script>
+<script>
+nav('calendario');
+const $=(id)=>document.getElementById(id), Y=2027, M=0, HOY_D=15;
+const ymd=(d)=>`${Y}-${String(M+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const dias=new Date(Y,M+1,0).getDate(), desfase=(new Date(Y,M,1).getDay()+6)%7;
+const tot={};MOVS.forEach(m=>{if(m.tipo!=='ingreso'&&m.tipo!=='gasto')return;const d=+m.fecha.slice(8),t=tot[d]=tot[d]||{i:0,g:0};m.tipo==='ingreso'?t.i+=m.monto:t.g+=m.monto});
+const celdaSem=(i,g)=>`<div class="sem"><span class="t-ingreso">+${$$(i)}</span><span class="t-gasto">−${$$(g)}</span></div>`;
+let sel=HOY_D;
+function pintar(){
+ let h='',si=0,sg=0,mi=0,mg=0;
+ for(let c=0;c<Math.ceil((desfase+dias)/7)*7;c++){
+  const d=c-desfase+1,ok=d>=1&&d<=dias;
+  if(!ok)h+='<div class="dia vacio"></div>';
+  else{const t=tot[d]||{i:0,g:0},fut=d>HOY_D;si+=t.i;sg+=t.g;mi+=t.i;mg+=t.g;
+   h+=`<div class="dia ${fut?'fut':''} ${d===HOY_D?'hoy':''} ${d===sel?'sel':''}" data-d="${d}"><span class="n">${d}${d===HOY_D?' · hoy':''}</span>
+   ${t.i?`<div class="t-ingreso">+${$$(t.i)}</div>`:''}${t.g?`<div class="t-gasto">−${$$(t.g)}</div>`:''}
+   ${SIN_GASTOS.includes(ymd(d))?'<div class="text-secondary">Sin gastos</div>':''}</div>`}
+  if(c%7===6){h+=celdaSem(si,sg);si=sg=0}}
+ $('grid').innerHTML=h;$('mIng').textContent=peso(mi,true);$('mGas').textContent=peso(-mg);detalle()}
+function detalle(){
+ const f=ymd(sel),ms=MOVS.filter(m=>m.fecha===f);$('dTit').textContent='Detalle del '+fmtFecha(f);
+ $('dLista').innerHTML=ms.length?`<ul class="list-unstyled mb-0">`+ms.map(m=>`<li class="d-flex justify-content-between py-2 border-bottom"><span>${m.cat?`<i class="dot" style="background:${colorCat(m.cat)}"></i>`:''}${descMov(m)}<br><small class="text-secondary">${m.cuenta}${m.destino?' → '+m.destino:''}${m.nota?' · '+m.nota:''}</small></span><b class="t-${m.tipo}">${m.tipo==='transferencia'?peso(m.monto):peso(montoMov(m),true)}</b></li>`).join('')+'</ul>'
+  :`<p class="text-secondary mb-0">${SIN_GASTOS.includes(f)?'Marcado como día sin gastos.':sel>HOY_D?'Esta fecha aún no llega.':'Sin movimientos este día.'}</p>`;
+ $('dAcc').innerHTML=sel>HOY_D?'':`<a class="btn btn-outline-secondary btn-sm" href="registro.html?fecha=${f}">+ Agregar movimiento</a>`}
+$('grid').onclick=(e)=>{const c=e.target.closest('.dia[data-d]');if(!c)return;sel=+c.dataset.d;pintar()};
+pintar();
+</script></body></html>
