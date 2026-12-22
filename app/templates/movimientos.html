@@ -1,0 +1,143 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Movimientos · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+   <h1 class="h4 mb-0" id="tituloMes">Movimientos</h1>
+   <div class="btn-group btn-group-sm" role="group" aria-label="Cambiar mes">
+    <button class="btn btn-outline-secondary" id="mAnt" type="button" title="Mes anterior">◀</button>
+    <button class="btn btn-outline-secondary" id="mSig" type="button" title="Mes siguiente">▶</button>
+   </div>
+  </div>
+  <a href="/registro/" class="btn btn-brand">+ Registrar día</a>
+ </div>
+ <div id="aviso"></div>
+ <div class="card"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between mb-2 small"><span class="text-secondary" id="cuenta_n"></span><span><span class="me-3">Ingresos <b class="t-ingreso" id="sIng"></b></span><span>Gastos <b class="t-gasto" id="sGas"></b></span></span></div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>Cuenta</th><th></th><th class="num">Monto</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>
+  <p class="text-secondary text-center my-4 d-none" id="vacio">No hay movimientos registrados en este mes.</p>
+ </div></div>
+</main>
+<div class="modal fade" id="mEditar" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Editar movimiento</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="eErr"></div><div class="row g-2">
+  <div class="col-6"><label class="form-label small" for="eFecha">Fecha</label><input type="date" id="eFecha" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="eMonto">Monto</label><input type="number" min="1" step="1" id="eMonto" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="eCat">Categoría</label><select id="eCat" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small" for="eCuenta">Cuenta</label><select id="eCuenta" class="form-select"></select></div>
+  <div class="col-8"><label class="form-label small" for="eNota">Nota</label><input id="eNota" class="form-control" placeholder="Opcional"></div>
+  <div class="col-4"><label class="form-label small" for="eNat">Naturaleza</label><select id="eNat" class="form-select"><option value="variable">Variable</option><option value="fijo">Fijo</option></select></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="eGuardar">Guardar cambios</button></div></div></div></div>
+<div class="modal fade" id="mBorrar" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Borrar movimiento</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="bErr"></div><p class="mb-1" id="bTxt"></p><p class="small text-secondary mb-0">El borrado es definitivo: no hay papelera ni deshacer. Solo un respaldo puede recuperarlo.</p></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-danger" id="bConfirmar">Borrar</button></div></div></div></div>
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('movimientos');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const errBox=(id,t)=>$(id).innerHTML=t?`<div class="alert alert-danger py-2">${esc(t)}</div>`:'';
+const csrf=()=>document.cookie.match(/csrftoken=([^;]+)/)[1];
+const descM=(m)=>m.tipo==='transferencia'?'Transferencia':m.tipo==='ajuste'?'Ajuste de saldo':m.categoria;
+const valM=(m)=>m.tipo==='gasto'||(m.tipo==='ajuste'&&m.resta)?-m.monto:m.monto;
+let editMov=null, borrarId=null;
+
+async function cargarMes(mes){
+ const res=await fetch(`/movimientos/?mes=${encodeURIComponent(mes)}`,{headers:{'X-Requested-With':'fetch'}});
+ if(!res.ok)return aviso('No se pudo cargar el mes.','danger');
+ D=await res.json();
+ history.replaceState(null,'',`/movimientos/?mes=${encodeURIComponent(D.mes)}`);
+ aviso('','');pintar();
+}
+
+async function enviar(url,payload){
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
+ const j=await res.json();
+ if(!res.ok)throw new Error(j.error||'Ocurrió un error.');
+ D=j;pintar();return j;
+}
+
+function pintar(){
+ $('tituloMes').textContent=`Movimientos · ${D.mes_label}`;
+ $('eFecha').max=D.hoy;
+ const f=D.movimientos;
+ $('filas').innerHTML=f.map(m=>{
+  const v=valM(m), sig=m.tipo==='transferencia'?peso(m.monto):peso(v,true);
+  const dot=m.categoria?`<i class="dot" style="background:${esc(m.color)}"></i>`:'';
+  const nota=m.nota?`<br><small class="text-secondary">${esc(m.nota)}</small>`:'';
+  const cta=esc(m.cuenta)+(m.destino?' → '+esc(m.destino):'');
+  const fijo=(m.naturaleza==='fijo'&&m.tipo!=='transferencia'&&m.tipo!=='ajuste')?'<span class="badge-t b-fijo">Fijo</span>':'';
+  return `<tr><td>${fmtFecha(m.fecha)}</td><td><span class="badge-t b-${m.tipo}">${esc(m.tipo[0].toUpperCase()+m.tipo.slice(1))}</span></td>
+   <td>${dot}${esc(descM(m))}${nota}</td>
+   <td>${cta}</td><td>${fijo}</td>
+   <td class="num fw-semibold t-${m.tipo}">${sig}</td>
+   <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary" data-e="${m.id}">Editar</button> <button class="btn btn-sm btn-outline-danger" data-b="${m.id}">Borrar</button></td></tr>`;
+ }).join('');
+ $('vacio').classList.toggle('d-none',f.length>0);
+ $('cuenta_n').textContent=f.length+(f.length===1?' movimiento':' movimientos');
+ $('sIng').textContent=peso(D.total_ingresos,true);
+ $('sGas').textContent=peso(-D.total_gastos);
+}
+
+$('mAnt').onclick=()=>cargarMes(D.mes_ant);
+$('mSig').onclick=()=>cargarMes(D.mes_sig);
+
+const mE=new bootstrap.Modal($('mEditar')),mB=new bootstrap.Modal($('mBorrar'));
+
+$('filas').onclick=(ev)=>{
+ const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.e!==undefined){
+  const m=D.movimientos.find(x=>x.id===+b.dataset.e);if(!m)return;
+  editMov=m;errBox('eErr','');
+  $('eFecha').value=m.fecha;$('eMonto').value=m.monto;$('eNota').value=m.nota;$('eNat').value=m.naturaleza;
+  const ctas=D.cuentas.filter(c=>!c.archivada||c.id===m.cuenta_id);
+  $('eCuenta').innerHTML=ctas.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
+  $('eCuenta').value=m.cuenta_id;
+  const esCat=m.tipo==='gasto'||m.tipo==='ingreso';
+  $('eCat').disabled=!esCat;$('eNat').disabled=!esCat;
+  if(esCat){
+   const cats=D.categorias[m.tipo].filter(c=>!c.archivada||c.id===m.categoria_id);
+   $('eCat').innerHTML='<option value="">Elegir…</option>'+cats.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
+   $('eCat').value=m.categoria_id||'';
+  }else{
+   $('eCat').innerHTML=`<option>${esc(descM(m))}</option>`;
+  }
+  mE.show();
+ }else if(b.dataset.b!==undefined){
+  const m=D.movimientos.find(x=>x.id===+b.dataset.b);if(!m)return;
+  borrarId=m.id;errBox('bErr','');
+  $('bTxt').textContent=`¿Borrar ${descM(m).toLowerCase()} de ${peso(m.monto)} del ${fmtFecha(m.fecha)}?`;
+  mB.show();
+ }
+};
+
+$('eGuardar').onclick=async()=>{
+ if(!editMov)return;
+ const f=$('eFecha').value, mv=$('eMonto').value.trim(), esCat=editMov.tipo==='gasto'||editMov.tipo==='ingreso';
+ if(!f||f>D.hoy)return errBox('eErr','La fecha no puede ser futura.');
+ if(!/^[1-9]\d*$/.test(mv))return errBox('eErr','El monto debe ser un entero mayor a 0.');
+ if(esCat&&!$('eCat').value)return errBox('eErr','La categoría es obligatoria.');
+ const payload={fecha:f,monto:+mv,cuenta:+$('eCuenta').value,nota:$('eNota').value,mes:D.mes};
+ if(esCat){payload.categoria=+$('eCat').value;payload.naturaleza=$('eNat').value;}
+ $('eGuardar').disabled=true;
+ try{
+  await enviar(`/movimientos/${editMov.id}/editar/`,payload);
+  mE.hide();aviso('Movimiento actualizado.','success');
+ }catch(e){errBox('eErr',e.message);}finally{$('eGuardar').disabled=false;}
+};
+
+$('bConfirmar').onclick=async()=>{
+ if(borrarId===null)return;
+ $('bConfirmar').disabled=true;
+ try{
+  await enviar(`/movimientos/${borrarId}/borrar/`,{mes:D.mes});
+  mB.hide();aviso('Movimiento borrado definitivamente.','info');
+ }catch(e){errBox('bErr',e.message);}finally{$('bConfirmar').disabled=false;}
+};
+
+pintar();
+</script></body></html>
