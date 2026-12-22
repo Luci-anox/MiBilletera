@@ -1,0 +1,230 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuentas · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h1 class="h4 mb-0">Cuentas</h1>
+  <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-secondary" id="bNueva">Nueva cuenta</button><button class="btn btn-outline-secondary" id="bAjuste">Ajustar saldo</button><button class="btn btn-brand" id="bTransf">Transferir</button></div></div>
+ <div id="aviso"></div>
+ <div class="row g-3 mb-3">
+  <div class="col-md-6"><div class="card kpi main"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Dinero disponible (efectivo + débito)</small><div class="v" id="kD"></div></div><span class="ico lg" data-ico="wallet"></span></div></div></div>
+  <div class="col-md-6"><div class="card kpi acc acc-daily"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Total con ahorro</small><div class="v" id="kT"></div></div><span class="ico lg" data-ico="trend"></span></div></div></div>
+ </div>
+ <div class="row g-3 mb-3" id="lista"></div>
+ <div id="archivadasBox" class="d-none mb-3">
+  <div class="small text-secondary mb-2">Cuentas archivadas</div>
+  <div class="row g-3" id="archivadas"></div>
+ </div>
+ <div class="card"><div class="panel-head"><span class="ico" data-ico="swap"></span><span class="panel-title">Transferencias y ajustes</span></div><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="num">Monto</th></tr></thead><tbody id="hist"></tbody></table></div>
+  <p class="small text-secondary text-center my-3 d-none" id="histVacio">Aún no hay transferencias ni ajustes registrados.</p>
+  <p class="small text-secondary mt-3 mb-0">Las transferencias y los ajustes no cuentan como ingresos ni gastos.</p></div></div>
+</main>
+
+<div class="modal fade" id="mT" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Transferir entre cuentas</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="tErr"></div><div class="row g-2">
+  <div class="col-6"><label class="form-label small" for="tO">Origen</label><select id="tO" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small" for="tD">Destino</label><select id="tD" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small" for="tM">Monto</label><input type="number" min="1" step="1" id="tM" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="tF">Fecha</label><input type="date" id="tF" class="form-control"></div>
+  <div class="col-12"><label class="form-label small" for="tN">Nota (opcional)</label><input id="tN" class="form-control" placeholder="Opcional"></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="tOk">Transferir</button></div></div></div></div>
+
+<div class="modal fade" id="mA" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Ajustar saldo</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="aErr"></div><div class="row g-2">
+  <div class="col-6"><label class="form-label small" for="aC">Cuenta</label><select id="aC" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small" for="aAct">Saldo según la app</label><input id="aAct" class="form-control" disabled></div>
+  <div class="col-12"><label class="form-label small" for="aR">Saldo real</label><input type="number" step="1" id="aR" class="form-control"></div>
+  <div class="col-12"><div class="small" id="aDif"></div></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="aOk" disabled>Guardar ajuste</button></div></div></div></div>
+
+<div class="modal fade" id="mC" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="cTitulo">Nueva cuenta</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="cErr"></div><div class="row g-2">
+  <div class="col-7"><label class="form-label small" for="cNombre">Nombre</label><input id="cNombre" class="form-control" maxlength="50"></div>
+  <div class="col-5"><label class="form-label small" for="cTipo">Tipo</label><select id="cTipo" class="form-select"><option value="efectivo">Efectivo</option><option value="débito">Débito</option><option value="ahorro">Ahorro</option><option value="crédito">Crédito</option></select></div>
+  <div class="col-6"><label class="form-label small" for="cSI">Saldo inicial</label><input type="number" step="1" id="cSI" class="form-control" value="0"></div>
+  <div class="col-6"><label class="form-label small" for="cFechaSI">Fecha del saldo inicial</label><input type="date" id="cFechaSI" class="form-control"></div>
+  <div class="col-12 d-none" id="cAvisoSI"><div class="alert alert-warning py-2 small mb-0">Cambiar el saldo inicial altera todos los saldos calculados de esta cuenta.</div></div>
+  <div class="col-12"><div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="cDisp"><label class="form-check-label small" for="cDisp">Es disponible (entra al Dinero disponible)</label></div><div class="form-text d-none" id="cCredNota">Las cuentas de crédito no entran al dinero disponible. El saldo negativo indica lo usado.</div></div>
+ </div></div>
+ <div class="modal-footer justify-content-between"><button class="btn btn-outline-secondary d-none" id="cArchivar" type="button">Archivar</button><div class="d-flex gap-2 ms-auto"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="cOk">Guardar</button></div></div></div></div></div>
+
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('cuentas');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${esc(t)}</div>`;
+const errBox=(id,t)=>$(id).innerHTML=t?`<div class="alert alert-danger py-2">${esc(t)}</div>`:'';
+const csrf=()=>document.cookie.match(/csrftoken=([^;]+)/)[1];
+const esIntStr=(v)=>/^-?\d+$/.test(v);
+const DEF_DISP={efectivo:true,'débito':true,ahorro:false,'crédito':false};
+let editId=null, siOriginal=0;
+
+const activas=()=>D.cuentas.filter(c=>!c.archivada);
+const archivadas=()=>D.cuentas.filter(c=>c.archivada);
+const getCuenta=(id)=>D.cuentas.find(c=>c.id===+id);
+
+async function enviar(url,payload){
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
+ const j=await res.json();
+ if(!res.ok)throw new Error(j.error||'Ocurrió un error.');
+ D=j;pintar();return j;
+}
+
+function pintar(){
+ $('kD').textContent=peso(D.disponible);
+ $('kT').textContent=peso(D.total);
+ $('tF').max=D.hoy;if(!$('tF').value)$('tF').value=D.hoy;
+ $('cFechaSI').max=D.hoy;
+ const act=activas(), arch=archivadas();
+ $('lista').innerHTML=act.length?act.map(c=>`<div class="col-md-4"><div class="card h-100"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-start gap-2"><div class="card-title mb-0">${esc(c.nombre)}</div><span class="badge-t ${c.es_disponible?'b-disp':'b-fijo'}">${c.es_disponible?'Disponible':'No disponible'}</span></div>
+  <small class="text-secondary text-capitalize">${esc(c.tipo)}</small>
+  <div class="d-flex justify-content-between align-items-end mt-2"><div class="kpi"><div class="v">${peso(c.saldo)}</div></div><button class="btn btn-sm btn-outline-secondary" data-edit="${c.id}">Editar</button></div>
+ </div></div></div>`).join(''):'<div class="col-12"><p class="text-secondary mb-0">No hay cuentas activas. Crea una o restaura una archivada.</p></div>';
+ $('archivadasBox').classList.toggle('d-none',!arch.length);
+ $('archivadas').innerHTML=arch.map(c=>`<div class="col-md-4"><div class="card h-100 opacity-75"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-start gap-2"><div class="card-title mb-0">${esc(c.nombre)}</div><span class="badge-t b-fijo">Archivada</span></div>
+  <small class="text-secondary text-capitalize">${esc(c.tipo)}</small>
+  <div class="d-flex justify-content-between align-items-end mt-2"><div class="kpi"><div class="v">${peso(c.saldo)}</div></div><button class="btn btn-sm btn-outline-secondary" data-restaurar="${c.id}">Restaurar</button></div>
+ </div></div></div>`).join('');
+ const optsAct=act.map(c=>new Option(c.nombre,c.id).outerHTML).join('');
+ ['tO','tD','aC'].forEach(id=>{const prev=$(id).value;$(id).innerHTML=optsAct;if(prev&&act.some(c=>String(c.id)===prev))$(id).value=prev;});
+ $('bTransf').disabled=act.length<2;
+ $('bAjuste').disabled=act.length<1;
+ $('histVacio').classList.toggle('d-none',D.hist.length>0);
+ $('hist').innerHTML=D.hist.map(m=>{
+  const val=m.tipo==='ajuste'?(m.resta?-m.monto:m.monto):m.monto;
+  const det=esc(m.cuenta)+(m.destino?' → '+esc(m.destino):'');
+  const nota=m.nota?`<br><small class="text-secondary">${esc(m.nota)}</small>`:'';
+  return `<tr><td>${fmtFecha(m.fecha)}</td><td><span class="badge-t b-${m.tipo}">${m.tipo==='ajuste'?'Ajuste':'Transferencia'}</span></td>
+   <td>${det}${nota}</td><td class="num fw-semibold t-${m.tipo}">${m.tipo==='ajuste'?peso(val,true):peso(m.monto)}</td></tr>`;
+ }).join('');
+}
+
+const mT=new bootstrap.Modal($('mT')),mA=new bootstrap.Modal($('mA')),mC=new bootstrap.Modal($('mC'));
+
+$('bTransf').onclick=()=>{
+ const act=activas();
+ errBox('tErr','');$('tM').value='';$('tN').value='';$('tF').value=D.hoy;
+ const ah=act.find(c=>c.tipo==='ahorro');
+ if(act.length>=2){$('tO').value=act[0].id;$('tD').value=(ah&&ah.id!==act[0].id)?ah.id:act[1].id;}
+ mT.show();
+};
+$('tOk').onclick=async()=>{
+ const o=+$('tO').value,d=+$('tD').value,mv=$('tM').value.trim(),f=$('tF').value,n=$('tN').value;
+ if(o===d)return errBox('tErr','El origen y el destino deben ser distintos.');
+ if(!/^[1-9]\d*$/.test(mv))return errBox('tErr','El monto debe ser un entero mayor a 0.');
+ if(!f||f>D.hoy)return errBox('tErr','La fecha no puede ser futura.');
+ $('tOk').disabled=true;
+ try{
+  const nomO=getCuenta(o).nombre,nomD=getCuenta(d).nombre;
+  await enviar('/cuentas/transferir/',{origen:o,destino:d,monto:+mv,fecha:f,nota:n});
+  mT.hide();aviso(`Se transfirieron ${peso(+mv)} de ${nomO} a ${nomD}. No cuenta como ingreso ni gasto.`,'success');
+ }catch(e){errBox('tErr',e.message);}finally{$('tOk').disabled=false;}
+};
+
+function dif(){
+ const c=getCuenta($('aC').value);if(!c)return null;
+ $('aAct').value=peso(c.saldo);
+ $('aR').min=c.tipo==='crédito'?'':'0';
+ const rv=$('aR').value.trim();
+ if(rv===''||!esIntStr(rv)){$('aDif').textContent='';$('aOk').disabled=true;return null;}
+ const r=+rv;
+ if(c.tipo!=='crédito'&&r<0){$('aDif').innerHTML='<span class="t-gasto">El saldo real no puede ser negativo en esta cuenta.</span>';$('aOk').disabled=true;return null;}
+ const d=r-c.saldo;
+ $('aDif').innerHTML=d===0?'El saldo ya coincide.':`Diferencia: <b class="${d>0?'t-ingreso':'t-gasto'}">${peso(d,true)}</b>. Se guardará como ajuste, no como ingreso ni gasto.`;
+ $('aOk').disabled=d===0;return d;
+}
+$('bAjuste').onclick=()=>{errBox('aErr','');$('aR').value='';dif();mA.show();};
+$('aC').onchange=dif;$('aR').oninput=dif;
+$('aOk').onclick=async()=>{
+ const c=getCuenta($('aC').value),d=dif();if(!c||!d)return;
+ $('aOk').disabled=true;
+ try{
+  await enviar('/cuentas/ajustar/',{cuenta:c.id,saldo_real:+$('aR').value.trim()});
+  mA.hide();aviso(`Ajuste de ${peso(d,true)} guardado en ${c.nombre}.`,'success');
+ }catch(e){errBox('aErr',e.message);}finally{$('aOk').disabled=false;}
+};
+
+function actualizarTipoModal(aplicarDefecto){
+ const t=$('cTipo').value, esCred=t==='crédito';
+ $('cCredNota').classList.toggle('d-none',!esCred);
+ $('cSI').min=esCred?'':'0';
+ $('cSI').max=esCred?'0':'';
+ if(esCred){$('cDisp').checked=false;$('cDisp').disabled=true;}
+ else{$('cDisp').disabled=false;if(aplicarDefecto)$('cDisp').checked=DEF_DISP[t];}
+}
+function actualizarAvisoSI(){
+ const cambiado=editId!==null&&esIntStr($('cSI').value.trim())&&+$('cSI').value.trim()!==siOriginal;
+ $('cAvisoSI').classList.toggle('d-none',editId===null);
+ $('cAvisoSI').querySelector('.alert').textContent=cambiado
+  ?'Atención: modificaste el saldo inicial. Esto alterará todos los saldos calculados de esta cuenta.'
+  :'Cambiar el saldo inicial altera todos los saldos calculados de esta cuenta.';
+}
+$('cTipo').onchange=()=>actualizarTipoModal(true);
+$('cSI').oninput=actualizarAvisoSI;
+
+$('bNueva').onclick=()=>{
+ editId=null;siOriginal=0;errBox('cErr','');
+ $('cTitulo').textContent='Nueva cuenta';
+ $('cNombre').value='';$('cTipo').value='débito';$('cTipo').disabled=false;
+ $('cSI').value='0';$('cFechaSI').value=D.hoy;
+ $('cArchivar').classList.add('d-none');
+ actualizarTipoModal(true);actualizarAvisoSI();mC.show();
+};
+$('cOk').onclick=async()=>{
+ const n=$('cNombre').value.trim(),t=$('cTipo').value,si=$('cSI').value.trim(),fsi=$('cFechaSI').value;
+ if(!n)return errBox('cErr','Falta el nombre de la cuenta.');
+ if(!esIntStr(si))return errBox('cErr','El saldo inicial debe ser un número entero.');
+ if(!fsi||fsi>D.hoy)return errBox('cErr','La fecha del saldo inicial no puede ser futura.');
+ if(t==='crédito'&&+si>0)return errBox('cErr','En cuentas de crédito el saldo inicial debe ser 0 o negativo (lo usado).');
+ if(t!=='crédito'&&+si<0)return errBox('cErr','El saldo inicial no puede ser negativo.');
+ $('cOk').disabled=true;
+ try{
+  if(editId===null){
+   await enviar('/cuentas/crear/',{nombre:n,tipo:t,saldo_inicial:+si,fecha_saldo_inicial:fsi,es_disponible:$('cDisp').checked});
+   mC.hide();aviso(`Cuenta «${n}» creada.`,'success');
+  }else{
+   await enviar(`/cuentas/${editId}/editar/`,{nombre:n,saldo_inicial:+si,fecha_saldo_inicial:fsi,es_disponible:$('cDisp').checked});
+   mC.hide();aviso(`Cuenta «${n}» actualizada.`,'success');
+  }
+ }catch(e){errBox('cErr',e.message);}finally{$('cOk').disabled=false;}
+};
+$('cArchivar').onclick=async()=>{
+ if(editId===null)return;
+ const c=getCuenta(editId);
+ $('cArchivar').disabled=true;
+ try{
+  await enviar(`/cuentas/${editId}/archivar/`,{});
+  mC.hide();aviso(`Cuenta «${c.nombre}» ${c.archivada?'restaurada':'archivada'}.`,'info');
+ }catch(e){errBox('cErr',e.message);}finally{$('cArchivar').disabled=false;}
+};
+
+document.body.addEventListener('click',async(ev)=>{
+ const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.edit!==undefined){
+  const c=getCuenta(b.dataset.edit);if(!c)return;
+  editId=c.id;siOriginal=c.saldo_inicial;errBox('cErr','');
+  $('cTitulo').textContent='Editar cuenta';
+  $('cNombre').value=c.nombre;$('cTipo').value=c.tipo;$('cTipo').disabled=true;
+  $('cSI').value=c.saldo_inicial;$('cFechaSI').value=c.fecha_saldo_inicial;
+  $('cDisp').checked=c.es_disponible;
+  $('cArchivar').textContent=c.archivada?'Restaurar':'Archivar';
+  $('cArchivar').classList.remove('d-none');
+  actualizarTipoModal(false);actualizarAvisoSI();mC.show();
+ }else if(b.dataset.restaurar!==undefined){
+  const c=getCuenta(b.dataset.restaurar);if(!c)return;
+  try{
+   await enviar(`/cuentas/${c.id}/archivar/`,{});
+   aviso(`Cuenta «${c.nombre}» restaurada.`,'info');
+  }catch(e){aviso(e.message,'danger');}
+ }
+});
+
+pintar();
+</script></body></html>

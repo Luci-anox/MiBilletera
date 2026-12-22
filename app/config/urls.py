@@ -1,7 +1,14 @@
 from django.urls import path
 from django.views.generic import RedirectView
+from cuentas import views as cuentas_views
 from movimientos import views
 urlpatterns = [
     path("", RedirectView.as_view(url="/registro/")),
     path("registro/", views.registro),
+    path("cuentas/", cuentas_views.cuentas),
+    path("cuentas/crear/", cuentas_views.crear),
+    path("cuentas/<int:pk>/editar/", cuentas_views.editar),
+    path("cuentas/<int:pk>/archivar/", cuentas_views.archivar),
+    path("cuentas/transferir/", cuentas_views.transferir),
+    path("cuentas/ajustar/", cuentas_views.ajustar),
 ]
