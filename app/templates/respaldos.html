@@ -1,0 +1,54 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Respaldos · Mi Billetera</title>
+<link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="{% static 'bootstrap/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<div id="nav"></div>
+<main class="container-xl py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 m-0">Respaldos</h1>
+    <form method="post" action="/respaldos/crear/">{% csrf_token %}
+      <button class="btn btn-primary">Crear respaldo</button>
+    </form>
+  </div>
+  {% if ok %}<div class="alert alert-success">Respaldo creado: {{ ok }}</div>{% endif %}
+  {% if error %}<div class="alert alert-danger">No se pudo crear el respaldo. Revisa la carpeta.</div>{% endif %}
+
+  <div class="card mb-3">
+    <div class="panel-head"><span class="ico" data-ico="folder"></span><span class="panel-title">Copias guardadas</span></div>
+    <div class="card-body">
+      <p class="text-secondary">Carpeta: <code>{{ carpeta }}</code></p>
+      <table class="table mb-0">
+        <thead><tr><th>Fecha</th><th>Archivo</th><th class="num">Tamaño</th></tr></thead>
+        <tbody>
+          {% for a in archivos %}<tr><td>{{ a.fecha }}</td><td>{{ a.nombre }}</td><td class="num">{{ a.kb }} KB</td></tr>
+          {% empty %}<tr><td colspan="3">Todavía no hay respaldos.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="panel-head"><span class="ico" data-ico="shield"></span><span class="panel-title">Cómo restaurar</span></div>
+    <div class="card-body">
+      <ol>
+        <li>Cierra la app (Ctrl+C en la terminal).</li>
+        <li>Guarda aparte el archivo actual <code>{{ base }}</code>.</li>
+        <li>Copia el respaldo elegido en su lugar, con el nombre <code>db.sqlite3</code>.</li>
+        <li>Vuelve a abrir la app.</li>
+      </ol>
+      <p class="text-secondary mb-0">Al iniciar, se crea un respaldo si el último tiene más de 7 días.</p>
+    </div>
+  </div>
+</main>
+<script src="{% static 'bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
+<script>nav('respaldos')</script>
+</body>
+</html>
