@@ -12,6 +12,7 @@ fi
 
 "$PYTHON" manage.py migrate
 "$PYTHON" manage.py cargar_inicial
+"$PYTHON" manage.py respaldar --auto || echo "Aviso: falló el respaldo automático" >&2
 
 URL="http://127.0.0.1:8000/"
 (
