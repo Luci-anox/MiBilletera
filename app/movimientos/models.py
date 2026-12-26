@@ -43,5 +43,5 @@ class Movimiento(models.Model):
         if self.tipo == "transferencia":
             if not self.cuenta_destino_id or self.cuenta_destino_id == self.cuenta_id:
                 raise ValidationError("Origen y destino deben ser distintos.")
-            if self.cuenta_id and (self.cuenta.archivada or self.cuenta_destino.archivada):
+            if self._state.adding and self.cuenta_id and (self.cuenta.archivada or self.cuenta_destino.archivada):
                 raise ValidationError("Origen y destino deben ser cuentas activas.")
