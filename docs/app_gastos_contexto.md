@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Versión** | **1.7** |
-| **Última actualización** | 25 de diciembre de 2026 |
-| **Fase actual** | **Bloque 1 (Núcleo) completado** → siguiente: Bloque 2 (Reportes base) |
+| **Versión** | **1.8** |
+| **Última actualización** | 26 de diciembre de 2026 |
+| **Fase actual** | **Bloque 1 (Núcleo) completado y probado** → siguiente: Bloque 2 (Reportes base) |
 | **Fecha objetivo de uso real** | **1 de enero de 2027** |
 | **Idioma de trabajo** | Español |
 
@@ -753,7 +753,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 |---|---|
 | Definición | ✅ Cerrada (salvo pendientes de la sección 14.1) |
 | 0. Prototipo | 🟡 Las 11 pantallas construidas; falta la revisión y aprobación del dueño |
-| 1. Núcleo | ✅ Completado (pasos 1 a 5: entorno, registro, cuentas, categorías, movimientos y respaldos) |
+| 1. Núcleo | ✅ Completado y probado (pasos 1 a 6: entorno, registro, cuentas, categorías, movimientos, respaldos y tests) |
 | 2. Reportes base | ⬜ Pendiente |
 | 3. Análisis y planificación | ⬜ Pendiente |
 | 4. Extras | ⬜ Pendiente |
@@ -773,6 +773,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 1.5 | 21-dic-2026 | Ajuste visual del prototipo: fondo `#EEF2EF`, borde `--color-card-border` (`#D8E1DB`) y sombra sutil `--shadow-card` en tarjetas mediante variables CSS (11.1) |
 | 1.6 | 21-dic-2026 | Mejoras visuales (11.3): franja lateral de color en tarjetas de resumen blancas (no en la verde oscura), encabezados verde menta en paneles, iconos circulares SVG locales y sombra `--shadow-card` más visible; variables nuevas en 11.1 |
 | 1.7 | 25-dic-2026 | Bloque 1 completado: respaldos (F-32 y R-17 simple) en la app `respaldos`; notas de implementación (13.1 y 17.8) |
+| 1.8 | 26-dic-2026 | Paso 6 del Bloque 1: tests automáticos en verde y arreglo de edición de transferencias con cuentas archivadas (17.9) |
 
 ### 17.3 Registro de decisiones
 
@@ -799,6 +800,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 21-dic-2026 | Iconos circulares con SVG inline local (sin librería externa) |
 | 21-dic-2026 | La sombra de tarjetas sube a `--shadow-card: 0 3px 10px rgba(31, 45, 42, 0.08)` (reemplaza el valor de la fila anterior; fondo y borde de tarjetas no cambian) |
 | 22-dic-2026 | Se aprueba el campo booleano `Movimiento.resta` para ajustes negativos (manteniendo `monto > 0`) |
+| 26-dic-2026 | Las transferencias antiguas con cuentas archivadas se pueden editar; no se pueden crear transferencias nuevas con cuentas archivadas |
 
 ### 17.8 Notas del cierre del Bloque 1 (25-dic)
 
@@ -808,6 +810,14 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 - **Antes del uso real (31-dic):** empezar con una base limpia y borrar los respaldos de prueba de `GastosRespaldos`.
 - ✅ **Verificado:** crear y restaurar un respaldo funciona (caso de prueba 6).
 - **Aviso de calendario (no es decisión):** según el plan, los bloques 2 y 3 debían avanzar entre el 20 y el 27-dic. Quedan 7 días hasta el 1-ene; el orden de recorte de la sección 15 sigue vigente.
+
+### 17.9 Notas del Paso 6 del Bloque 1 (26-dic)
+
+- **Tests:** `cuentas/tests.py` y `respaldos/tests.py`. Cubren los ejemplos A (solo disponible y total), B y C, los casos 3, 4 y 6 de la sección 15 y las reglas de la sección 8 ya implementadas. Resultado: OK.
+- **Ejecutar (desde `app/`):** `../.venv/bin/python manage.py test cuentas respaldos -v 2`.
+- **Reglas sin test todavía:** RN-07, RN-12 y RN-14 (dependen de los bloques 3 y 4). Libre por día (ejemplo A) se prueba cuando exista.
+- **Puesta en marcha (31-dic):** con la app cerrada, apartar la base de pruebas, ejecutar `migrate` y `cargar_inicial`, cargar los saldos iniciales en la interfaz y **después** fijar la fecha 01/01/2027 (la interfaz rechaza fechas futuras):
+  `../.venv/bin/python manage.py shell -c "from cuentas.models import Cuenta; Cuenta.objects.update(fecha_saldo_inicial='2027-01-01')"`
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 
