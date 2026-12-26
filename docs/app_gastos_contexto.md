@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Versión** | **1.6** |
-| **Última actualización** | 21 de diciembre de 2026 |
-| **Fase actual** | **Prototipo completo (11 pantallas), pendiente de aprobación** → siguiente: Bloque 1 (Núcleo) |
+| **Versión** | **1.7** |
+| **Última actualización** | 25 de diciembre de 2026 |
+| **Fase actual** | **Bloque 1 (Núcleo) completado** → siguiente: Bloque 2 (Reportes base) |
 | **Fecha objetivo de uso real** | **1 de enero de 2027** |
 | **Idioma de trabajo** | Español |
 
@@ -628,6 +628,16 @@ gastos/
 
 ---
 
+### 13.1 Implementación (Bloque 1)
+
+- **App Django:** `respaldos`, con los modelos `Respaldo` y `Configuracion` y la pantalla `/respaldos/`.
+- **Carpeta:** `GastosRespaldos` dentro de Documentos (`xdg-user-dir DOCUMENTS`, o `~/Documentos`).
+- **Copia:** con la API de respaldo de SQLite.
+- **Automático:** `iniciar_app.sh` ejecuta `manage.py respaldar --auto`.
+- **Nombre repetido el mismo día:** se agrega la hora para no sobrescribir (✅ aprobado el 25-dic).
+
+---
+
 ## 14. Pendientes y funciones descartadas
 
 ### 14.1 Pendientes (el dueño las dejó "pospuestas")
@@ -743,7 +753,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 |---|---|
 | Definición | ✅ Cerrada (salvo pendientes de la sección 14.1) |
 | 0. Prototipo | 🟡 Las 11 pantallas construidas; falta la revisión y aprobación del dueño |
-| 1. Núcleo | 🟡 En curso (Paso 1 completado: entorno, migraciones iniciales, `iniciar_app.sh` y «Registrar día» verificado) |
+| 1. Núcleo | ✅ Completado (pasos 1 a 5: entorno, registro, cuentas, categorías, movimientos y respaldos) |
 | 2. Reportes base | ⬜ Pendiente |
 | 3. Análisis y planificación | ⬜ Pendiente |
 | 4. Extras | ⬜ Pendiente |
@@ -762,6 +772,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 1.4 | 21-dic-2026 | Pantallas 7–11 del prototipo (Planificado, Metas, 50/30/20 y proyección, Categorías y etiquetas, Respaldos); supuestos del Resumen anual aprobados |
 | 1.5 | 21-dic-2026 | Ajuste visual del prototipo: fondo `#EEF2EF`, borde `--color-card-border` (`#D8E1DB`) y sombra sutil `--shadow-card` en tarjetas mediante variables CSS (11.1) |
 | 1.6 | 21-dic-2026 | Mejoras visuales (11.3): franja lateral de color en tarjetas de resumen blancas (no en la verde oscura), encabezados verde menta en paneles, iconos circulares SVG locales y sombra `--shadow-card` más visible; variables nuevas en 11.1 |
+| 1.7 | 25-dic-2026 | Bloque 1 completado: respaldos (F-32 y R-17 simple) en la app `respaldos`; notas de implementación (13.1 y 17.8) |
 
 ### 17.3 Registro de decisiones
 
@@ -788,6 +799,15 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 21-dic-2026 | Iconos circulares con SVG inline local (sin librería externa) |
 | 21-dic-2026 | La sombra de tarjetas sube a `--shadow-card: 0 3px 10px rgba(31, 45, 42, 0.08)` (reemplaza el valor de la fila anterior; fondo y borde de tarjetas no cambian) |
 | 22-dic-2026 | Se aprueba el campo booleano `Movimiento.resta` para ajustes negativos (manteniendo `monto > 0`) |
+
+### 17.8 Notas del cierre del Bloque 1 (25-dic)
+
+- **En la app real funcionan:** Registrar día, Movimientos, Cuentas, Categorías y Respaldos. Las demás pantallas aparecen desactivadas en el navbar (`HECHAS` en `static/js/app.js`) y `/` redirige a `/registro/`.
+- **Entorno:** `.venv` está un nivel **sobre** `app/`; `iniciar_app.sh` usa `$DIR/../.venv/bin/python`.
+- **Problemas resueltos:** los comandos propios van en `management/commands/` (en plural); si el puerto 8000 está ocupado, `fuser -k 8000/tcp`.
+- **Antes del uso real (31-dic):** empezar con una base limpia y borrar los respaldos de prueba de `GastosRespaldos`.
+- ✅ **Verificado:** crear y restaurar un respaldo funciona (caso de prueba 6).
+- **Aviso de calendario (no es decisión):** según el plan, los bloques 2 y 3 debían avanzar entre el 20 y el 27-dic. Quedan 7 días hasta el 1-ene; el orden de recorte de la sección 15 sigue vigente.
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 
