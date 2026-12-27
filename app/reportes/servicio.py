@@ -233,6 +233,11 @@ def datos_anual(anio):
     serie_total = []
 
     for m in range(1, 13):
+        if date(anio, m, 1) > hoy:
+            for c in cuentas:
+                series_cuenta[c.id].append(None)
+            serie_total.append(None)
+            continue
         fin_mes = date(anio, m, calendar.monthrange(anio, m)[1])
         total_mes = 0
         for c in cuentas:

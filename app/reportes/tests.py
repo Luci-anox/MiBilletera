@@ -1,4 +1,5 @@
 from datetime import date
+from unittest.mock import patch
 
 from django.test import TestCase
 
@@ -158,3 +159,13 @@ class AnualTests(ReportesBase):
         self.assertEqual(por_cta["Nueva"][5], 50000)
         self.assertEqual(d["evolucion"]["total"][4], 260000)
         self.assertEqual(d["evolucion"]["total"][5], 310000)
+
+    def test_evolucion_meses_futuros_vacios(self):
+        with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 15)):
+            self.mov(date(2027, 1, 5), "ingreso", 10000, cuenta=self.debito, categoria=self.beca)
+            d = self.fetch("/anual/?anio=2027").json()
+        self.assertEqual(d["evolucion"]["total"][0], 260000)
+        self.assertEqual(d["evolucion"]["total"][1:], [None] * 11)
+        for cta in d["evolucion"]["cuentas"]:
+            self.assertIsNotNone(cta["valores"][0])
+            self.assertEqual(cta["valores"][1:], [None] * 11)
