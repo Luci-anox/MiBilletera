@@ -1,0 +1,91 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resumen anual · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex align-items-center gap-2 mb-3">
+  <button class="btn btn-sm btn-outline-secondary" id="aAnt" type="button" title="Año anterior">◀</button>
+  <h1 class="h4 mb-0" id="tituloAnio">Resumen anual</h1>
+  <button class="btn btn-sm btn-outline-secondary" id="aSig" type="button" title="Año siguiente">▶</button>
+ </div>
+ <div id="aviso"></div>
+ <div class="card mb-3"><div class="card-body"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Mes</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Balance</th><th class="num">Acumulado</th></tr></thead>
+  <tbody id="filas"></tbody>
+  <tfoot id="pie" class="fw-semibold"></tfoot>
+ </table></div></div></div>
+ <div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="bars"></span><span class="panel-title">Ingresos y gastos por mes</span></div><div class="card-body"><canvas id="barras" height="220"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="trend"></span><span class="panel-title">Evolución del dinero</span><span class="ms-auto"><select id="ver" class="form-select form-select-sm w-auto" aria-label="Serie a mostrar"></select></span></div><div class="card-body"><canvas id="linea" height="220"></canvas></div></div></div>
+ </div>
+</main>
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script><script src="/static/chartjs/chart.umd.min.js"></script>
+{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('anual');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const v=cssVar, fmt={callbacks:{label:(c)=>' '+c.dataset.label+': '+peso(c.parsed.y)}}, ejeY={ticks:{callback:(x)=>peso(x)}};
+let barrasChart=null, lineaChart=null;
+
+function serieActual(){
+ const val=$('ver').value;
+ if(val==='total')return {label:'Total',data:D.evolucion.total};
+ const cta=D.evolucion.cuentas.find(c=>String(c.id)===val);
+ return cta?{label:cta.nombre,data:cta.valores}:{label:'Total',data:D.evolucion.total};
+}
+
+async function cargarAnio(anio){
+ const res=await fetch(`/anual/?anio=${encodeURIComponent(anio)}`,{headers:{'X-Requested-With':'fetch'}});
+ if(!res.ok)return aviso('No se pudo cargar el año.','danger');
+ D=await res.json();
+ history.replaceState(null,'',`/anual/?anio=${encodeURIComponent(D.anio)}`);
+ aviso('','');pintar();
+}
+
+function pintar(){
+ $('tituloAnio').textContent=`Resumen anual ${D.anio}`;
+ $('filas').innerHTML=D.meses.map(m=>`<tr><td>${esc(m.nombre)}${m.nota?` <small class="text-secondary">${esc(m.nota)}</small>`:''}</td><td class="num t-ingreso">${peso(m.ingresos)}</td><td class="num t-gasto">${peso(-m.gastos)}</td><td class="num fw-semibold t-${m.balance>=0?'ingreso':'gasto'}">${peso(m.balance,true)}</td><td class="num">${peso(m.acumulado)}</td></tr>`).join('');
+ const t=D.totales, p=D.promedio;
+ $('pie').innerHTML=`<tr><td>Total del año</td><td class="num t-ingreso">${peso(t.ingresos)}</td><td class="num t-gasto">${peso(-t.gastos)}</td><td class="num t-${t.balance>=0?'ingreso':'gasto'}">${peso(t.balance,true)}</td><td></td></tr>
+<tr class="text-secondary fw-normal"><td>Promedio mensual</td><td class="num">${peso(p.ingresos)}</td><td class="num">${peso(-p.gastos)}</td><td class="num">${peso(p.balance,true)}</td><td></td></tr>`;
+
+ const ab=D.evolucion.labels;
+ if(barrasChart){barrasChart.destroy();barrasChart=null;}
+ barrasChart=new Chart($('barras'),{
+  type:'bar',
+  data:{
+   labels:ab,
+   datasets:[
+    {label:'Ingresos',data:D.meses.map(m=>m.ingresos),backgroundColor:v('--color-income'),borderRadius:4},
+    {label:'Gastos',data:D.meses.map(m=>m.gastos),backgroundColor:v('--color-expense'),borderRadius:4}
+   ]
+  },
+  options:{plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8}},tooltip:fmt},scales:{y:ejeY,x:{grid:{display:false}}}}
+ });
+
+ const selPrev=$('ver').value||'total';
+ $('ver').innerHTML='<option value="total">Total</option>'+D.evolucion.cuentas.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+ $('ver').value=[...$('ver').options].some(o=>o.value===selPrev)?selPrev:'total';
+
+ const s=serieActual();
+ if(lineaChart){lineaChart.destroy();lineaChart=null;}
+ lineaChart=new Chart($('linea'),{
+  type:'line',
+  data:{labels:ab,datasets:[{label:s.label,data:s.data,borderColor:v('--color-primary'),backgroundColor:v('--color-primary-light'),fill:true,tension:.3,pointRadius:3}]},
+  options:{plugins:{legend:{display:false},tooltip:fmt},scales:{y:ejeY,x:{grid:{display:false}}}}
+ });
+}
+
+$('ver').onchange=()=>{
+ const s=serieActual();
+ lineaChart.data.datasets[0].data=s.data;
+ lineaChart.data.datasets[0].label=s.label;
+ lineaChart.update();
+};
+$('aAnt').onclick=()=>cargarAnio(D.anio_ant);
+$('aSig').onclick=()=>cargarAnio(D.anio_sig);
+pintar();
+</script></body></html>

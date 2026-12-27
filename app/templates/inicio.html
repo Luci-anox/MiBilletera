@@ -1,0 +1,91 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inicio · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+   <button class="btn btn-sm btn-outline-secondary" id="mAnt" type="button" title="Mes anterior">◀</button>
+   <h1 class="h4 mb-0" id="tituloMes">Inicio</h1>
+   <button class="btn btn-sm btn-outline-secondary" id="mSig" type="button" title="Mes siguiente">▶</button>
+  </div>
+  <a href="/registro/" class="btn btn-brand">+ Registrar día</a>
+ </div>
+ <div id="aviso"></div>
+ <div class="row g-3 mb-3">
+  <div class="col-12 col-md-4"><div class="card kpi main h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Disponible</small><div class="v" id="disp"></div><small id="total"></small></div><span class="ico lg" data-ico="wallet"></span></div></div></div>
+  <div class="col-6 col-md-4"><div class="card kpi acc acc-income h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Ingresos del mes</small><div class="v t-ingreso" id="ing"></div></div><span class="ico lg" data-ico="up"></span></div></div></div>
+  <div class="col-6 col-md-4"><div class="card kpi acc acc-expense h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Gastos del mes</small><div class="v t-gasto" id="gas"></div><small id="bal"></small></div><span class="ico lg expense" data-ico="down"></span></div></div></div>
+ </div>
+ <div class="row g-3">
+  <div class="col-lg-5"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Gastos por categoría</span></div><div class="card-body">
+   <div class="row align-items-center" id="donaWrap"><div class="col-6"><canvas id="dona"></canvas></div><div class="col-6 small" id="leyenda"></div></div>
+   <p class="text-secondary text-center my-4 d-none" id="donaVacio">Sin gastos registrados en este mes.</p>
+  </div></div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="clock"></span><span class="panel-title">Últimos movimientos</span></div><div class="card-body">
+   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody id="ult"></tbody></table></div>
+   <p class="text-secondary text-center my-4 d-none" id="ultVacio">No hay movimientos registrados en este mes.</p>
+  </div></div></div>
+ </div>
+</main>
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script><script src="/static/chartjs/chart.umd.min.js"></script>
+{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('inicio');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const descM=(m)=>m.tipo==='transferencia'?'Transferencia':m.tipo==='ajuste'?'Ajuste de saldo':m.categoria;
+const valM=(m)=>m.tipo==='gasto'||(m.tipo==='ajuste'&&m.resta)?-m.monto:m.monto;
+let donaChart=null;
+
+async function cargarMes(mes){
+ const res=await fetch(`/inicio/?mes=${encodeURIComponent(mes)}`,{headers:{'X-Requested-With':'fetch'}});
+ if(!res.ok)return aviso('No se pudo cargar el mes.','danger');
+ D=await res.json();
+ history.replaceState(null,'',`/?mes=${encodeURIComponent(D.mes)}`);
+ aviso('','');pintar();
+}
+
+function pintar(){
+ $('tituloMes').textContent=D.mes_label;
+ $('disp').textContent=peso(D.disponible);
+ $('total').textContent='Total con ahorro: '+peso(D.total);
+ $('ing').textContent=peso(D.ingresos,true);
+ $('gas').textContent=peso(-D.gastos);
+ $('bal').textContent='Balance '+peso(D.balance,true);
+
+ const cats=D.categorias_gasto;
+ $('donaWrap').classList.toggle('d-none',cats.length===0);
+ $('donaVacio').classList.toggle('d-none',cats.length>0);
+ if(donaChart){donaChart.destroy();donaChart=null;}
+ if(cats.length>0){
+  donaChart=new Chart($('dona'),{
+   type:'doughnut',
+   data:{
+    labels:cats.map(c=>c.nombre),
+    datasets:[{data:cats.map(c=>c.monto),backgroundColor:cats.map(c=>c.color),borderColor:cssVar('--color-surface'),borderWidth:2}]
+   },
+   options:{cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+peso(c.parsed)}}}}
+  });
+  $('leyenda').innerHTML=cats.map(c=>`<div class="d-flex justify-content-between mb-1"><span><i class="dot" style="background:${esc(c.color)}"></i>${esc(c.nombre)}</span><b>${Math.round(c.monto/D.gastos*100)}%</b></div>`).join('');
+ }else{
+  $('leyenda').innerHTML='';
+ }
+
+ const ult=D.ultimos;
+ $('ultVacio').classList.toggle('d-none',ult.length>0);
+ $('ult').innerHTML=ult.map(m=>{
+  const dot=m.categoria?`<i class="dot" style="background:${esc(m.color)}"></i>`:'';
+  const nota=m.nota?`<br><small class="text-secondary">${esc(m.nota)}</small>`:'';
+  const cta=esc(m.cuenta)+(m.destino?' → '+esc(m.destino):'');
+  const sig=m.tipo==='transferencia'?peso(m.monto):peso(valM(m),true);
+  return `<tr><td class="text-nowrap">${fmtFecha(m.fecha)}</td><td>${dot}${esc(descM(m))}${nota}</td><td>${cta}</td><td class="num fw-semibold t-${m.tipo}">${sig}</td></tr>`;
+ }).join('');
+}
+
+$('mAnt').onclick=()=>cargarMes(D.mes_ant);
+$('mSig').onclick=()=>cargarMes(D.mes_sig);
+pintar();
+</script></body></html>

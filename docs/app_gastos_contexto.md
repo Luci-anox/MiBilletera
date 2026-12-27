@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Versión** | **1.8** |
-| **Última actualización** | 26 de diciembre de 2026 |
-| **Fase actual** | **Bloque 1 (Núcleo) completado y probado** → siguiente: Bloque 2 (Reportes base) |
+| **Versión** | **1.9** |
+| **Última actualización** | 27 de diciembre de 2026 |
+| **Fase actual** | **Bloque 2 (Reportes base) completado y probado** → siguiente: Bloque 3 (Análisis y planificación) |
 | **Fecha objetivo de uso real** | **1 de enero de 2027** |
 | **Idioma de trabajo** | Español |
 
@@ -754,7 +754,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | Definición | ✅ Cerrada (salvo pendientes de la sección 14.1) |
 | 0. Prototipo | 🟡 Las 11 pantallas construidas; falta la revisión y aprobación del dueño |
 | 1. Núcleo | ✅ Completado y probado (pasos 1 a 6: entorno, registro, cuentas, categorías, movimientos, respaldos y tests) |
-| 2. Reportes base | ⬜ Pendiente |
+| 2. Reportes base | ✅ Completado y probado (F-10 Inicio, F-11 Resumen anual, F-15 gráficos y tests) |
 | 3. Análisis y planificación | ⬜ Pendiente |
 | 4. Extras | ⬜ Pendiente |
 | Pruebas y puesta en marcha | ⬜ Pendiente |
@@ -774,6 +774,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 1.6 | 21-dic-2026 | Mejoras visuales (11.3): franja lateral de color en tarjetas de resumen blancas (no en la verde oscura), encabezados verde menta en paneles, iconos circulares SVG locales y sombra `--shadow-card` más visible; variables nuevas en 11.1 |
 | 1.7 | 25-dic-2026 | Bloque 1 completado: respaldos (F-32 y R-17 simple) en la app `respaldos`; notas de implementación (13.1 y 17.8) |
 | 1.8 | 26-dic-2026 | Paso 6 del Bloque 1: tests automáticos en verde y arreglo de edición de transferencias con cuentas archivadas (17.9) |
+| 1.9 | 27-dic-2026 | Bloque 2 completado y probado: app `reportes`, Inicio (`/` y `/inicio/`), Resumen anual (`/anual/`), gráficos Chart.js locales y tests (17.10) |
 
 ### 17.3 Registro de decisiones
 
@@ -818,6 +819,15 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 - **Reglas sin test todavía:** RN-07, RN-12 y RN-14 (dependen de los bloques 3 y 4). Libre por día (ejemplo A) se prueba cuando exista.
 - **Puesta en marcha (31-dic):** con la app cerrada, apartar la base de pruebas, ejecutar `migrate` y `cargar_inicial`, cargar los saldos iniciales en la interfaz y **después** fijar la fecha 01/01/2027 (la interfaz rechaza fechas futuras):
   `../.venv/bin/python manage.py shell -c "from cuentas.models import Cuenta; Cuenta.objects.update(fecha_saldo_inicial='2027-01-01')"`
+
+### 17.10 Notas del Bloque 2 (27-dic)
+
+- **App nueva:** `reportes` (sin modelos propios; todo se calcula con consultas ORM en `reportes/servicio.py`).
+- **En la app real ahora funcionan también:** **Inicio** (`/` y `/inicio/`, F-10) y **Resumen anual** (`/anual/`, F-11), ambos con gráficos **Chart.js** locales (F-15: dona, barras y línea de evolución total/por cuenta). Activados `inicio` y `anual` en `HECHAS` (`static/js/app.js`); `/` ya no redirige a `/registro/`.
+- **Pendiente en Inicio (bloques 3 y 4):** libre por día (F-12), próximos pagos (F-13/R-11) y días sin registrar (N-03).
+- **Cálculos verificados:** transferencias, ajustes y saldos iniciales no cuentan como ingresos ni gastos; acumulado anual sin saldos iniciales; promedio mensual sobre meses con movimientos; evolución del patrimonio considera `fecha_saldo_inicial`, movimientos previos al año, transferencias en ambos lados y ajustes con signo.
+- **Tests:** `../.venv/bin/python manage.py test cuentas respaldos reportes -v 2` → **28 tests OK** (19 `cuentas`, 1 `respaldos`, 8 `reportes`).
+- **Aviso de calendario (no es decisión):** hoy es 27-dic; quedan 5 días hasta el 1-ene con los bloques 3 y 4 pendientes. El orden de recorte de la sección 15 sigue vigente (`F-20 → F-14 → R-09 → N-03 → R-05`).
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 

@@ -1,0 +1,160 @@
+from datetime import date
+
+from django.test import TestCase
+
+from cuentas.models import Cuenta
+from movimientos.models import Categoria, Movimiento
+
+
+class ReportesBase(TestCase):
+    def setUp(self):
+        self.efectivo = Cuenta.objects.create(
+            nombre="Efectivo", tipo="efectivo", saldo_inicial=20000,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=True,
+        )
+        self.debito = Cuenta.objects.create(
+            nombre="Débito", tipo="débito", saldo_inicial=150000,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=True,
+        )
+        self.ahorro = Cuenta.objects.create(
+            nombre="Ahorro", tipo="ahorro", saldo_inicial=80000,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=False,
+        )
+        self.almuerzo = Categoria.objects.create(nombre="Almuerzo", tipo="gasto", color="#D95D5D")
+        self.transporte = Categoria.objects.create(nombre="Transporte", tipo="gasto", color="#4F83C5")
+        self.beca = Categoria.objects.create(nombre="Junaeb", tipo="ingreso", color="#16A36A")
+
+    def mov(self, fecha, tipo, monto, cuenta=None, destino=None, categoria=None, resta=False, nota=""):
+        return Movimiento.objects.create(
+            fecha=fecha, tipo=tipo, monto=monto,
+            cuenta=cuenta or self.debito,
+            cuenta_destino=destino,
+            categoria=categoria,
+            resta=resta,
+            nota=nota,
+        )
+
+    def fetch(self, url):
+        return self.client.get(url, HTTP_X_REQUESTED_WITH="fetch")
+
+
+class InicioTests(ReportesBase):
+    def test_rutas_inicio(self):
+        r1 = self.client.get("/")
+        r2 = self.client.get("/inicio/?mes=2026-01")
+        r3 = self.fetch("/inicio/?mes=2026-01")
+        self.assertEqual(r1.status_code, 200)
+        self.assertTemplateUsed(r1, "inicio.html")
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r3.status_code, 200)
+        self.assertEqual(r3.json()["mes"], "2026-01")
+
+    def test_saldos_y_exclusion_transferencias_ajustes(self):
+        self.mov(date(2026, 3, 5), "ingreso", 50000, categoria=self.beca)
+        self.mov(date(2026, 3, 6), "gasto", 12000, categoria=self.almuerzo)
+        self.mov(date(2026, 3, 7), "transferencia", 30000, cuenta=self.debito, destino=self.ahorro)
+        self.mov(date(2026, 3, 8), "ajuste", 2500, resta=True)
+        self.mov(date(2026, 3, 9), "ajuste", 500, cuenta=self.efectivo, resta=False)
+        # Otro mes no debe entrar a totales ni dona de marzo
+        self.mov(date(2026, 2, 28), "gasto", 9999, categoria=self.transporte)
+
+        d = self.fetch("/inicio/?mes=2026-03").json()
+        # Disponible: efectivo (20000 + 500) + debito (150000 + 50000 - 12000 - 30000 - 2500 - 9999) = 166001
+        # Ahorro: 80000 + 30000 = 110000
+        # Total = 166001 + 110000 = 276001
+        self.assertEqual(d["disponible"], 166001)
+        self.assertEqual(d["total"], 276001)
+        self.assertEqual((d["ingresos"], d["gastos"], d["balance"]), (50000, 12000, 38000))
+        self.assertEqual(d["categorias_gasto"], [{"nombre": "Almuerzo", "color": "#D95D5D", "monto": 12000}])
+
+    def test_dona_ordenada_y_ultimos_limite_6(self):
+        self.mov(date(2026, 4, 1), "gasto", 2000, categoria=self.almuerzo)
+        self.mov(date(2026, 4, 2), "gasto", 5000, categoria=self.transporte)
+        self.mov(date(2026, 4, 3), "gasto", 4000, categoria=self.almuerzo)
+        for dia in range(4, 9):
+            self.mov(date(2026, 4, dia), "ingreso", 1000, categoria=self.beca, nota=f"d{dia}")
+
+        d = self.fetch("/inicio/?mes=2026-04").json()
+        self.assertEqual(
+            [(c["nombre"], c["monto"]) for c in d["categorias_gasto"]],
+            [("Almuerzo", 6000), ("Transporte", 5000)],
+        )
+        self.assertEqual(len(d["ultimos"]), 6)
+        self.assertEqual(d["ultimos"][0]["fecha"], "2026-04-08")
+        self.assertEqual(d["mes_ant"], "2026-03")
+        self.assertEqual(d["mes_sig"], "2026-05")
+
+    def test_cambio_de_anio_en_selector_mes(self):
+        d_ene = self.fetch("/inicio/?mes=2026-01").json()
+        d_dic = self.fetch("/inicio/?mes=2026-12").json()
+        self.assertEqual(d_ene["mes_ant"], "2025-12")
+        self.assertEqual(d_dic["mes_sig"], "2027-01")
+
+    def test_credito_fuera_de_disponible(self):
+        tc = Cuenta.objects.create(
+            nombre="TC", tipo="crédito", saldo_inicial=-5000,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=False,
+        )
+        self.mov(date(2026, 5, 1), "gasto", 3000, cuenta=tc, categoria=self.almuerzo)
+        d = self.fetch("/inicio/?mes=2026-05").json()
+        self.assertEqual(d["disponible"], 170000)
+        self.assertEqual(d["total"], 242000)
+
+
+class AnualTests(ReportesBase):
+    def test_anio_vacio(self):
+        r = self.client.get("/anual/?anio=2026")
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, "anual.html")
+        d = self.fetch("/anual/?anio=2026").json()
+        self.assertEqual(len(d["meses"]), 12)
+        self.assertEqual(d["totales"], {"ingresos": 0, "gastos": 0, "balance": 0})
+        self.assertEqual(d["promedio"], {"ingresos": 0, "gastos": 0, "balance": 0})
+        self.assertEqual(d["meses_con_movs"], 0)
+        self.assertEqual(d["evolucion"]["total"], [250000] * 12)
+
+    def test_tabla_acumulado_promedio_y_exclusiones(self):
+        # Enero: +100000, -40000 => bal +60000, acum +60000
+        self.mov(date(2026, 1, 5), "ingreso", 100000, categoria=self.beca)
+        self.mov(date(2026, 1, 10), "gasto", 40000, categoria=self.almuerzo)
+        self.mov(date(2026, 1, 12), "transferencia", 20000, cuenta=self.debito, destino=self.ahorro)
+        self.mov(date(2026, 1, 15), "ajuste", 5000, resta=True)
+        # Marzo: +0, -20000 => bal -20000, acum +40000
+        self.mov(date(2026, 3, 2), "gasto", 20000, categoria=self.transporte)
+        # Febrero y resto en 0
+
+        d = self.fetch("/anual/?anio=2026").json()
+        ene, feb, mar = d["meses"][0], d["meses"][1], d["meses"][2]
+        self.assertEqual((ene["ingresos"], ene["gastos"], ene["balance"], ene["acumulado"]), (100000, 40000, 60000, 60000))
+        self.assertEqual((feb["ingresos"], feb["gastos"], feb["balance"], feb["acumulado"]), (0, 0, 0, 60000))
+        self.assertEqual((mar["ingresos"], mar["gastos"], mar["balance"], mar["acumulado"]), (0, 20000, -20000, 40000))
+        self.assertEqual(d["meses"][11]["acumulado"], 40000)
+        self.assertEqual(d["totales"], {"ingresos": 100000, "gastos": 60000, "balance": 40000})
+        self.assertEqual(d["meses_con_movs"], 2)
+        self.assertEqual(d["promedio"], {"ingresos": 50000, "gastos": 30000, "balance": 20000})
+
+        por_cta = {c["nombre"]: c["valores"] for c in d["evolucion"]["cuentas"]}
+        # Débito ene: 150000 + 100000 - 40000 - 20000 - 5000 = 185000; mar: 165000
+        # Ahorro ene: 80000 + 20000 = 100000
+        # Efectivo: 20000 siempre
+        self.assertEqual(por_cta["Efectivo"][0], 20000)
+        self.assertEqual(por_cta["Débito"][0], 185000)
+        self.assertEqual(por_cta["Débito"][1], 185000)
+        self.assertEqual(por_cta["Débito"][2], 165000)
+        self.assertEqual(por_cta["Ahorro"][0], 100000)
+        self.assertEqual(d["evolucion"]["total"][0], 305000)
+        self.assertEqual(d["evolucion"]["total"][2], 285000)
+
+    def test_evolucion_considera_movs_previos_y_fecha_saldo_inicial(self):
+        self.mov(date(2025, 12, 20), "ingreso", 10000, cuenta=self.efectivo, categoria=self.beca)
+        Cuenta.objects.create(
+            nombre="Nueva", tipo="ahorro", saldo_inicial=50000,
+            fecha_saldo_inicial=date(2026, 6, 1), es_disponible=False,
+        )
+        d = self.fetch("/anual/?anio=2026").json()
+        por_cta = {c["nombre"]: c["valores"] for c in d["evolucion"]["cuentas"]}
+        self.assertEqual(por_cta["Efectivo"][0], 30000)
+        self.assertEqual(por_cta["Nueva"][4], 0)
+        self.assertEqual(por_cta["Nueva"][5], 50000)
+        self.assertEqual(d["evolucion"]["total"][4], 260000)
+        self.assertEqual(d["evolucion"]["total"][5], 310000)
