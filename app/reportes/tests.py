@@ -169,3 +169,94 @@ class AnualTests(ReportesBase):
         for cta in d["evolucion"]["cuentas"]:
             self.assertIsNotNone(cta["valores"][0])
             self.assertEqual(cta["valores"][1:], [None] * 11)
+
+
+class CalendarioYEvolucionDiariaTests(ReportesBase):
+    def test_calendario_y_totales_semanales(self):
+        # Enero 2027 empieza en viernes (weekday=4)
+        self.mov(date(2027, 1, 1), "ingreso", 50000, categoria=self.beca)
+        self.mov(date(2027, 1, 3), "gasto", 10000, categoria=self.almuerzo)
+        # Transferencia y ajuste no deben entrar a totales diarios ni semanales
+        self.mov(date(2027, 1, 4), "transferencia", 20000, cuenta=self.debito, destino=self.ahorro)
+        self.mov(date(2027, 1, 4), "ajuste", 1500, resta=True)
+        self.mov(date(2027, 1, 5), "gasto", 5000, categoria=self.transporte)
+
+        r = self.client.get("/calendario/?mes=2027-01")
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, "calendario.html")
+
+        d = self.fetch("/calendario/?mes=2027-01").json()
+        self.assertEqual(d["primer_dia_semana"], 4)
+        self.assertEqual(d["dias_mes"], 31)
+        self.assertEqual((d["total_ingresos"], d["total_gastos"]), (50000, 15000))
+        self.assertEqual(d["totales_dia"]["1"], {"ingresos": 50000, "gastos": 0})
+        self.assertEqual(d["totales_dia"]["3"], {"ingresos": 0, "gastos": 10000})
+        self.assertNotIn("4", d["totales_dia"])
+        # En el detalle del día 4 sí aparecen transferencia y ajuste
+        self.assertEqual(len(d["movimientos_dia"]["4"]), 2)
+        # Semanas cortadas en los límites del mes
+        self.assertEqual(d["semanas"][0], {"inicio": 1, "fin": 3, "ingresos": 50000, "gastos": 10000})
+        self.assertEqual(d["semanas"][1], {"inicio": 4, "fin": 10, "ingresos": 0, "gastos": 5000})
+
+    def test_evolucion_diaria_con_previos_y_futuros_vacios(self):
+        self.mov(date(2026, 12, 31), "ingreso", 10000, cuenta=self.efectivo, categoria=self.beca)
+        Cuenta.objects.create(
+            nombre="Nueva", tipo="ahorro", saldo_inicial=40000,
+            fecha_saldo_inicial=date(2027, 1, 3), es_disponible=False,
+        )
+        self.mov(date(2027, 1, 2), "gasto", 5000, cuenta=self.debito, categoria=self.almuerzo)
+        self.mov(date(2027, 1, 3), "transferencia", 20000, cuenta=self.debito, destino=self.ahorro)
+        self.mov(date(2027, 1, 4), "ajuste", 2500, cuenta=self.debito, resta=True)
+
+        with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 5)):
+            d = self.fetch("/anual/evolucion-diaria/?mes=2027-01").json()
+
+        self.assertEqual(len(d["labels"]), 31)
+        # Día 1: 20k+10k + 150k + 80k = 260000
+        self.assertEqual(d["total"][0], 260000)
+        # Día 2: -5k gasto = 255000
+        self.assertEqual(d["total"][1], 255000)
+        # Día 3: +40k cuenta Nueva (transferencia no cambia total) = 295000
+        self.assertEqual(d["total"][2], 295000)
+        # Día 4: -2500 ajuste = 292500
+        self.assertEqual(d["total"][3], 292500)
+        # Día 5: sin cambios = 292500
+        self.assertEqual(d["total"][4], 292500)
+        # Días 6..31 futuros -> None
+        self.assertEqual(d["total"][5:], [None] * 26)
+        por_cta = {c["nombre"]: c["valores"] for c in d["cuentas"]}
+        self.assertEqual(por_cta["Nueva"][1], 0)
+        self.assertEqual(por_cta["Nueva"][2], 40000)
+        self.assertEqual(por_cta["Ahorro"][2], 100000)
+
+    def test_libre_por_dia_sin_descontar_recurrentes_y_proximos_pagos(self):
+        from planificacion.models import Recurrente
+        Recurrente.objects.create(
+            nombre="Arriendo", tipo="gasto", monto=30000,
+            cuenta=self.debito, categoria=self.almuerzo,
+            frecuencia="mensual", proximo_vencimiento=date(2027, 1, 20), activo=True,
+        )
+        # Hoy 15/01/2027 -> 17 días restantes. Disponible = 170000.
+        # Por decisión del 27-dic: todavía no se restan recurrentes en R-10.
+        with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 15)):
+            d = self.fetch("/inicio/?mes=2027-01").json()
+            d_otro = self.fetch("/inicio/?mes=2027-02").json()
+        self.assertTrue(d["es_mes_actual"])
+        self.assertEqual(d["dias_restantes"], 17)
+        self.assertEqual(d["pendientes_gasto_mes"], 0)
+        self.assertEqual(d["disponible_real"], 170000)
+        self.assertEqual(d["libre_por_dia"], 10000)
+        self.assertFalse(d["libre_alerta"])
+        self.assertEqual(len(d["proximos_pagos"]), 1)
+        self.assertEqual(d["proximos_pagos"][0]["nombre"], "Arriendo")
+        # En otro mes no se muestra libre_por_dia
+        self.assertFalse(d_otro["es_mes_actual"])
+        self.assertIsNone(d_otro["libre_por_dia"])
+
+    def test_libre_por_dia_alerta_en_cero(self):
+        self.mov(date(2027, 1, 5), "gasto", 200000, cuenta=self.debito, categoria=self.almuerzo)
+        with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 15)):
+            d = self.fetch("/inicio/?mes=2027-01").json()
+        self.assertEqual(d["libre_por_dia"], 0)
+        self.assertTrue(d["libre_alerta"])
+

@@ -19,6 +19,14 @@ class Categoria(models.Model):
         unique_together = [("nombre", "tipo")]
 
 
+class Etiqueta(models.Model):
+    nombre = models.CharField(max_length=40, unique=True)
+    archivada = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["archivada", "nombre"]
+
+
 class Movimiento(models.Model):
     TIPOS = [(t, t.capitalize()) for t in ("ingreso", "gasto", "transferencia", "ajuste")]
     fecha = models.DateField()
@@ -30,6 +38,8 @@ class Movimiento(models.Model):
     nota = models.TextField(blank=True)
     naturaleza = models.CharField(max_length=10, default="variable", choices=[("fijo", "Fijo"), ("variable", "Variable")])
     resta = models.BooleanField(default=False)  # solo ajustes negativos
+    etiquetas = models.ManyToManyField(Etiqueta, blank=True, related_name="movimientos")
+    recurrente = models.ForeignKey("planificacion.Recurrente", models.SET_NULL, null=True, blank=True, related_name="movimientos")
 
     class Meta:
         ordering = ["-fecha", "-id"]

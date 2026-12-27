@@ -1,20 +1,27 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Categorías · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<title>Categorías y etiquetas · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
 <link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
 <body><div id="nav"></div>
 <main class="container-xl py-4">
-<h1 class="h4 mb-3">Categorías</h1><div id="aviso"></div>
-<div class="card"><div class="panel-head"><span class="ico" data-ico="tag"></span><span class="panel-title">Categorías</span></div><div class="card-body">
-<div class="row g-2 mb-3 align-items-end">
- <div class="col-sm-4"><label class="form-label small text-secondary mb-1" for="nN">Nombre</label><input id="nN" class="form-control form-control-sm" maxlength="60"></div>
- <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nT">Tipo</label><select id="nT" class="form-select form-select-sm"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></div>
- <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nC">Color</label><input type="color" id="nC" value="#16A36A" class="form-control form-control-color form-control-sm w-100"></div>
- <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nK">Clase</label><select id="nK" class="form-select form-select-sm"><option value="necesidad">Necesidad</option><option value="gusto">Gusto</option></select></div>
- <div class="col-sm-2"><button class="btn btn-brand btn-sm w-100" id="nAdd">Agregar</button></div>
+<h1 class="h4 mb-3">Categorías y etiquetas</h1><div id="aviso"></div>
+<div class="row g-3">
+ <div class="col-lg-8"><div class="card"><div class="panel-head"><span class="ico" data-ico="tag"></span><span class="panel-title">Categorías</span></div><div class="card-body">
+  <div class="row g-2 mb-3 align-items-end">
+   <div class="col-sm-4"><label class="form-label small text-secondary mb-1" for="nN">Nombre</label><input id="nN" class="form-control form-control-sm" maxlength="60"></div>
+   <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nT">Tipo</label><select id="nT" class="form-select form-select-sm"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></div>
+   <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nC">Color</label><input type="color" id="nC" value="#16A36A" class="form-control form-control-color form-control-sm w-100"></div>
+   <div class="col-sm-2"><label class="form-label small text-secondary mb-1" for="nK">Clase</label><select id="nK" class="form-select form-select-sm"><option value="necesidad">Necesidad</option><option value="gusto">Gusto</option></select></div>
+   <div class="col-sm-2"><button class="btn btn-brand btn-sm w-100" id="nAdd">Agregar</button></div>
+  </div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th></th><th>Nombre</th><th>Tipo</th><th>Clasificación 50/30/20</th><th></th></tr></thead><tbody id="cats"></tbody></table></div>
+  <p class="small text-secondary mt-3 mb-0">Una categoría con movimientos no se borra: se archiva. El tipo no se puede cambiar. «Ahorro» no es categoría: son transferencias.</p>
+ </div></div></div>
+ <div class="col-lg-4"><div class="card"><div class="panel-head"><span class="ico" data-ico="tag"></span><span class="panel-title">Etiquetas</span></div><div class="card-body">
+  <div class="input-group input-group-sm mb-3"><input id="eN" class="form-control" maxlength="40" placeholder="Nueva etiqueta" aria-label="Nueva etiqueta"><button class="btn btn-outline-secondary" id="eAdd" type="button">Agregar</button></div>
+  <div class="d-flex flex-wrap gap-2" id="tags"></div>
+  <p class="small text-secondary mt-3 mb-0 d-none" id="tagsVacio">Todavía no hay etiquetas. También puedes crearlas al vuelo al registrar un día.</p>
+ </div></div></div>
 </div>
-<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th></th><th>Nombre</th><th>Tipo</th><th>Clasificación 50/30/20</th><th></th></tr></thead><tbody id="cats"></tbody></table></div>
-<p class="small text-secondary mt-3 mb-0">Una categoría con movimientos no se borra: se archiva. El tipo no se puede cambiar. «Ahorro» no es categoría: son transferencias.</p>
-</div></div>
 </main>
 <script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
 <script>
@@ -29,7 +36,9 @@ async function enviar(url,payload){
  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
  const j=await res.json();
  if(!res.ok)throw new Error(j.error||'Ocurrió un error.');
- D=j;pintar();return j;
+ if(j.categorias)D.categorias=j.categorias;
+ if(j.etiquetas)D.etiquetas=j.etiquetas;
+ pintar();return j;
 }
 
 function pintar(){
@@ -41,6 +50,10 @@ function pintar(){
   <td>${c.tipo==='gasto'?`<select class="form-select form-select-sm" data-k="${c.id}" aria-label="Clasificación de ${esc(c.nombre)}"><option value="necesidad" ${c.clasificacion==='necesidad'?'selected':''}>Necesidad</option><option value="gusto" ${c.clasificacion==='gusto'?'selected':''}>Gusto</option></select>`:'<span class="text-secondary">—</span>'}</td>
   <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-x="${c.id}">${c.archivada?'Restaurar':'Archivar'}</button></td>
  </tr>`).join('');
+
+ const tags=D.etiquetas||[];
+ $('tagsVacio').classList.toggle('d-none',tags.length>0);
+ $('tags').innerHTML=tags.map(t=>`<span class="chip ${t.archivada?'arch':''}">${esc(t.nombre)}<button class="btn btn-sm p-0 border-0 text-secondary" data-ta="${t.id}" title="${t.archivada?'Restaurar':'Archivar'}" aria-label="${t.archivada?'Restaurar':'Archivar'} ${esc(t.nombre)}">${t.archivada?'↺':'✕'}</button></span>`).join('');
 }
 
 $('nT').onchange=()=>{$('nK').disabled=$('nT').value==='ingreso';};
@@ -86,6 +99,28 @@ $('nAdd').onclick=async()=>{
  }catch(err){aviso(err.message,'danger');}
  finally{$('nAdd').disabled=false;}
 };
+
+$('eAdd').onclick=async()=>{
+ const n=$('eN').value.trim();
+ if(!n)return aviso('Falta el nombre de la etiqueta.','danger');
+ $('eAdd').disabled=true;
+ try{
+  await enviar('/etiquetas/crear/',{nombre:n});
+  $('eN').value='';aviso(`Etiqueta «${n}» creada.`,'success');
+ }catch(err){aviso(err.message,'danger');}
+ finally{$('eAdd').disabled=false;}
+};
+
+$('eN').addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();$('eAdd').click();}});
+
+$('tags').addEventListener('click',async(e)=>{
+ const b=e.target.closest('button[data-ta]');if(!b)return;
+ const tag=(D.etiquetas||[]).find(x=>x.id===+b.dataset.ta);
+ try{
+  await enviar(`/etiquetas/${b.dataset.ta}/archivar/`,{});
+  if(tag)aviso(`Etiqueta «${tag.nombre}» ${tag.archivada?'restaurada':'archivada'}.`,'info');
+ }catch(err){aviso(err.message,'danger');}
+});
 
 pintar();
 </script></body></html>

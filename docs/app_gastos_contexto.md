@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Versión** | **1.9** |
+| **Versión** | **2.0** |
 | **Última actualización** | 27 de diciembre de 2026 |
-| **Fase actual** | **Bloque 2 (Reportes base) completado y probado** → siguiente: Bloque 3 (Análisis y planificación) |
+| **Fase actual** | **Bloque 3 (Análisis y planificación) completado y probado** → siguiente: Bloque 4 (Extras) |
 | **Fecha objetivo de uso real** | **1 de enero de 2027** |
 | **Idioma de trabajo** | Español |
 
@@ -755,7 +755,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 0. Prototipo | 🟡 Las 11 pantallas construidas; falta la revisión y aprobación del dueño |
 | 1. Núcleo | ✅ Completado y probado (pasos 1 a 6: entorno, registro, cuentas, categorías, movimientos, respaldos y tests) |
 | 2. Reportes base | ✅ Completado y probado (F-10 Inicio, F-11 Resumen anual, F-15 gráficos y tests) |
-| 3. Análisis y planificación | ⬜ Pendiente |
+| 3. Análisis y planificación | ✅ Completado y probado (F-07, F-17, F-16, F-18, F-13, F-21 diaria, R-08 filtro, F-12/R-10 sin descuento de recurrentes, R-11 simple y tests) |
 | 4. Extras | ⬜ Pendiente |
 | Pruebas y puesta en marcha | ⬜ Pendiente |
 
@@ -775,6 +775,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 1.7 | 25-dic-2026 | Bloque 1 completado: respaldos (F-32 y R-17 simple) en la app `respaldos`; notas de implementación (13.1 y 17.8) |
 | 1.8 | 26-dic-2026 | Paso 6 del Bloque 1: tests automáticos en verde y arreglo de edición de transferencias con cuentas archivadas (17.9) |
 | 1.9 | 27-dic-2026 | Bloque 2 completado y probado: app `reportes`, Inicio (`/` y `/inicio/`), Resumen anual (`/anual/`), gráficos Chart.js locales y tests (17.10) |
+| 2.0 | 27-dic-2026 | Bloque 3 completado y probado: etiquetas (F-07), filtros (F-17/R-08), calendario y semanas (F-16/F-18), app `planificacion` (F-13), evolución diaria en `/anual/` (F-21), Libre por día (F-12) y Próximos pagos en Inicio (17.11) |
 
 ### 17.3 Registro de decisiones
 
@@ -802,6 +803,12 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 21-dic-2026 | La sombra de tarjetas sube a `--shadow-card: 0 3px 10px rgba(31, 45, 42, 0.08)` (reemplaza el valor de la fila anterior; fondo y borde de tarjetas no cambian) |
 | 22-dic-2026 | Se aprueba el campo booleano `Movimiento.resta` para ajustes negativos (manteniendo `monto > 0`) |
 | 26-dic-2026 | Las transferencias antiguas con cuentas archivadas se pueden editar; no se pueden crear transferencias nuevas con cuentas archivadas |
+| 27-dic-2026 | Calendario (F-16): en la primera versión solo muestra detalle del día y botón para agregar movimiento; editar/borrar queda para versiones futuras |
+| 27-dic-2026 | Evolución diaria del patrimonio (F-21): se ubica en `/anual/` con selector Año (mensual) / Mes (diaria) |
+| 27-dic-2026 | Fijo vs. variable (R-08): por ahora solo como filtro en `/movimientos/` |
+| 27-dic-2026 | Frecuencia quincenal de recurrentes: `+15 días` fijos |
+| 27-dic-2026 | R-10: todavía no se descuentan recurrentes en el cálculo de disponible real (`Libre por día = Disponible ÷ días restantes`) |
+| 27-dic-2026 | Panel de suscripciones (R-09): queda para el Bloque 4 (en Bloque 3 solo se guarda el campo y se muestra el badge) |
 
 ### 17.8 Notas del cierre del Bloque 1 (25-dic)
 
@@ -828,6 +835,20 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 - **Cálculos verificados:** transferencias, ajustes y saldos iniciales no cuentan como ingresos ni gastos; acumulado anual sin saldos iniciales; promedio mensual sobre meses con movimientos; evolución del patrimonio considera `fecha_saldo_inicial`, movimientos previos al año, transferencias en ambos lados y ajustes con signo.
 - **Tests:** `../.venv/bin/python manage.py test cuentas respaldos reportes -v 2` → **28 tests OK** (19 `cuentas`, 1 `respaldos`, 8 `reportes`).
 - **Aviso de calendario (no es decisión):** hoy es 27-dic; quedan 5 días hasta el 1-ene con los bloques 3 y 4 pendientes. El orden de recorte de la sección 15 sigue vigente (`F-20 → F-14 → R-09 → N-03 → R-05`).
+
+### 17.11 Notas del Bloque 3 (27-dic)
+
+- **App nueva:** `planificacion` (modelo `Recurrente` con `dia_base` para conservar el día 31 tras febrero/años bisiestos; frecuencia quincenal `+15 días`).
+- **Migraciones nuevas:** `movimientos.0002_etiqueta`, `planificacion.0001_initial`, `movimientos.0003_movimiento_recurrente_movimiento_etiquetas`.
+- **En la app real ahora funcionan también:** **Calendario** (`/calendario/`, F-16 y F-18) y **Planificado** (`/planificado/`, F-13). Activados `calendario` y `planificado` en `HECHAS` (`static/js/app.js`).
+- **Pantallas ampliadas:**
+  - **Categorías y etiquetas** (`/categorias/`): panel de gestión de etiquetas (crear, archivar/restaurar).
+  - **Registrar día** (`/registro/`) y **Movimientos** (`/movimientos/`): etiquetas al vuelo por línea (separadas por coma, `<datalist>`), filtros combinados en servidor (rango, tipo, categoría, cuenta incluyendo destino en transferencias, etiqueta, naturaleza, monto mín/máx y texto en nota) y edición de etiquetas.
+  - **Resumen anual** (`/anual/`): selector **Año (mensual) / Mes (diaria)** y selector de mes en la evolución del patrimonio (`/anual/evolucion-diaria/`, días futuros en `null`).
+  - **Inicio** (`/` y `/inicio/`): tarjeta **Libre por día** (alerta en `<= 0`, calculada como `Disponible ÷ días restantes` **sin descontar recurrentes todavía**) y panel **Próximos pagos** con enlace a `/planificado/`.
+- **Pendiente para Bloque 4:** Metas (`R-05`), Día sin gastos y aviso de días sin registrar (`N-02`, `N-03`), panel de suscripciones (`R-09`), regla 50/30/20 (`F-14`) y proyección de fin de mes (`F-20`).
+- **Tests:** `../.venv/bin/python manage.py test cuentas movimientos planificacion respaldos reportes -v 2` → **38 tests OK**.
+- **Aviso de calendario (no es decisión):** hoy es 27-dic; quedan 5 días hasta el 1-ene con el Bloque 4 pendiente. El orden de recorte de la sección 15 sigue vigente (`F-20 → F-14 → R-09 → N-03 → R-05`).
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 

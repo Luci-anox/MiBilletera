@@ -16,7 +16,11 @@
  </table></div></div></div>
  <div class="row g-3">
   <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="bars"></span><span class="panel-title">Ingresos y gastos por mes</span></div><div class="card-body"><canvas id="barras" height="220"></canvas></div></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="trend"></span><span class="panel-title">Evolución del dinero</span><span class="ms-auto"><select id="ver" class="form-select form-select-sm w-auto" aria-label="Serie a mostrar"></select></span></div><div class="card-body"><canvas id="linea" height="220"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="panel-head flex-wrap gap-2"><span class="ico" data-ico="trend"></span><span class="panel-title">Evolución del dinero</span><div class="ms-auto d-flex flex-wrap gap-1 align-items-center">
+   <select id="modoEvo" class="form-select form-select-sm w-auto" aria-label="Granularidad"><option value="anual">Año (mensual)</option><option value="diaria">Mes (diaria)</option></select>
+   <select id="mesEvo" class="form-select form-select-sm w-auto d-none" aria-label="Mes a mostrar"></select>
+   <select id="ver" class="form-select form-select-sm w-auto" aria-label="Serie a mostrar"></select>
+  </div></div><div class="card-body"><canvas id="linea" height="220"></canvas></div></div></div>
  </div>
 </main>
 <script src="/static/bootstrap/bootstrap.bundle.min.js"></script><script src="/static/chartjs/chart.umd.min.js"></script>
@@ -30,11 +34,32 @@ const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${
 const v=cssVar, fmt={callbacks:{label:(c)=>' '+c.dataset.label+': '+peso(c.parsed.y)}}, ejeY={ticks:{callback:(x)=>peso(x)}};
 let barrasChart=null, lineaChart=null;
 
+function fuenteEvo(){
+ return $('modoEvo').value==='diaria'&&D.evolucion_diaria?D.evolucion_diaria:D.evolucion;
+}
+
 function serieActual(){
- const val=$('ver').value;
- if(val==='total')return {label:'Total',data:D.evolucion.total};
- const cta=D.evolucion.cuentas.find(c=>String(c.id)===val);
- return cta?{label:cta.nombre,data:cta.valores}:{label:'Total',data:D.evolucion.total};
+ const f=fuenteEvo(), val=$('ver').value;
+ if(val==='total')return {label:'Total',data:f.total};
+ const cta=f.cuentas.find(c=>String(c.id)===val);
+ return cta?{label:cta.nombre,data:cta.valores}:{label:'Total',data:f.total};
+}
+
+function pintarLinea(){
+ const f=fuenteEvo(), s=serieActual();
+ const esDiaria=$('modoEvo').value==='diaria';
+ $('mesEvo').classList.toggle('d-none',!esDiaria);
+ if(lineaChart){lineaChart.destroy();lineaChart=null;}
+ lineaChart=new Chart($('linea'),{
+  type:'line',
+  data:{labels:f.labels,datasets:[{label:s.label,data:s.data,borderColor:v('--color-primary'),backgroundColor:v('--color-primary-light'),fill:true,tension:.3,pointRadius:esDiaria?2:3}]},
+  options:{plugins:{legend:{display:false},tooltip:fmt},scales:{y:ejeY,x:{grid:{display:false}}}}
+ });
+}
+
+function poblarMesesEvo(){
+ $('mesEvo').innerHTML=D.meses.map(m=>`<option value="${m.mes}">${esc(m.nombre)}</option>`).join('');
+ if(D.evolucion_diaria)$('mesEvo').value=String(D.evolucion_diaria.mes);
 }
 
 async function cargarAnio(anio){
@@ -43,6 +68,14 @@ async function cargarAnio(anio){
  D=await res.json();
  history.replaceState(null,'',`/anual/?anio=${encodeURIComponent(D.anio)}`);
  aviso('','');pintar();
+}
+
+async function cargarEvolucionDiaria(mesNum){
+ const mesIso=`${D.anio}-${String(mesNum).padStart(2,'0')}`;
+ const res=await fetch(`/anual/evolucion-diaria/?mes=${encodeURIComponent(mesIso)}`,{headers:{'X-Requested-With':'fetch'}});
+ if(!res.ok)return aviso('No se pudo cargar la evolución diaria.','danger');
+ D.evolucion_diaria=await res.json();
+ aviso('','');pintarLinea();
 }
 
 function pintar(){
@@ -70,13 +103,8 @@ function pintar(){
  $('ver').innerHTML='<option value="total">Total</option>'+D.evolucion.cuentas.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
  $('ver').value=[...$('ver').options].some(o=>o.value===selPrev)?selPrev:'total';
 
- const s=serieActual();
- if(lineaChart){lineaChart.destroy();lineaChart=null;}
- lineaChart=new Chart($('linea'),{
-  type:'line',
-  data:{labels:ab,datasets:[{label:s.label,data:s.data,borderColor:v('--color-primary'),backgroundColor:v('--color-primary-light'),fill:true,tension:.3,pointRadius:3}]},
-  options:{plugins:{legend:{display:false},tooltip:fmt},scales:{y:ejeY,x:{grid:{display:false}}}}
- });
+ poblarMesesEvo();
+ pintarLinea();
 }
 
 $('ver').onchange=()=>{
@@ -85,6 +113,8 @@ $('ver').onchange=()=>{
  lineaChart.data.datasets[0].label=s.label;
  lineaChart.update();
 };
+$('modoEvo').onchange=()=>pintarLinea();
+$('mesEvo').onchange=()=>cargarEvolucionDiaria($('mesEvo').value);
 $('aAnt').onclick=()=>cargarAnio(D.anio_ant);
 $('aSig').onclick=()=>cargarAnio(D.anio_sig);
 pintar();

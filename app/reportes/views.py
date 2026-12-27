@@ -34,3 +34,16 @@ def anual(request):
     if request.headers.get("X-Requested-With") == "fetch":
         return JsonResponse(datos)
     return render(request, "anual.html", {"datos": datos})
+
+
+def evolucion_diaria(request):
+    anio, mes = _parse_mes(request.GET.get("mes"))
+    return JsonResponse(servicio.datos_evolucion_diaria(anio, mes))
+
+
+def calendario(request):
+    anio, mes = _parse_mes(request.GET.get("mes"))
+    datos = servicio.datos_calendario(anio, mes)
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JsonResponse(datos)
+    return render(request, "calendario.html", {"datos": datos})

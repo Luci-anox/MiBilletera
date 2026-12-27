@@ -1,0 +1,193 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planificado · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h4 mb-0">Planificado</h1>
+  <button class="btn btn-brand" id="btnNuevo" type="button">+ Nuevo recurrente</button>
+ </div>
+ <div id="aviso"></div>
+ <div class="card mb-3"><div class="panel-head"><span class="ico" data-ico="clock"></span><span class="panel-title">Pendientes de confirmar este mes</span></div><div class="card-body"><div id="pend"></div></div></div>
+ <div class="card"><div class="panel-head"><span class="ico" data-ico="repeat"></span><span class="panel-title">Movimientos recurrentes</span></div><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Nombre</th><th>Tipo</th><th class="num">Monto</th><th>Frecuencia</th><th>Próximo</th><th>Cuenta · categoría</th><th></th><th>Activo</th><th></th></tr></thead><tbody id="recs"></tbody></table></div>
+  <p class="text-secondary text-center my-4 d-none" id="recsVacio">Todavía no hay movimientos recurrentes configurados.</p>
+  <p class="small text-secondary mt-3 mb-0">Los recurrentes no crean movimientos automáticamente ni afectan el saldo hasta que los confirmas. Si el día no existe en el mes (ej. 31), se usa el último día del mes.</p>
+ </div></div>
+</main>
+
+<div class="modal fade" id="mC" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Confirmar pago</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="cErr"></div><p class="mb-2 fw-medium" id="cT"></p><div class="row g-2">
+  <div class="col-6"><label class="form-label small" for="cM">Monto</label><input type="number" min="1" step="1" id="cM" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="cF">Fecha</label><input type="date" id="cF" class="form-control"></div>
+  <div class="col-12"><label class="form-label small" for="cN">Nota</label><input id="cN" class="form-control" placeholder="Opcional"></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="cOk">Confirmar</button></div></div></div></div>
+
+<div class="modal fade" id="mR" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="rTit">Nuevo recurrente</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="rErr"></div><div class="row g-2">
+  <div class="col-12"><label class="form-label small" for="rNombre">Nombre</label><input id="rNombre" maxlength="80" class="form-control" placeholder="Ej: Arriendo, Spotify, Junaeb"></div>
+  <div class="col-6"><label class="form-label small" for="rTipo">Tipo</label><select id="rTipo" class="form-select"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></div>
+  <div class="col-6"><label class="form-label small" for="rMonto">Monto</label><input type="number" min="1" step="1" id="rMonto" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="rCuenta">Cuenta</label><select id="rCuenta" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small" for="rCat">Categoría</label><select id="rCat" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small" for="rFrec">Frecuencia</label><select id="rFrec" class="form-select"><option value="semanal">Semanal</option><option value="quincenal">Quincenal (15 días)</option><option value="mensual" selected>Mensual</option><option value="anual">Anual</option></select></div>
+  <div class="col-6"><label class="form-label small" for="rProx">Próximo vencimiento</label><input type="date" id="rProx" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="rNat">Naturaleza</label><select id="rNat" class="form-select"><option value="fijo">Fijo</option><option value="variable">Variable</option></select></div>
+  <div class="col-6 d-flex flex-column justify-content-end gap-1">
+   <div class="form-check"><input class="form-check-input" type="checkbox" id="rSusc"><label class="form-check-label small" for="rSusc">Es suscripción</label></div>
+   <div class="form-check"><input class="form-check-input" type="checkbox" id="rActivo" checked><label class="form-check-label small" for="rActivo">Activo</label></div>
+  </div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="rGuardar">Guardar</button></div></div></div></div>
+
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('planificado');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const errBox=(id,t)=>$(id).innerHTML=t?`<div class="alert alert-danger py-2">${esc(t)}</div>`:'';
+const csrf=()=>document.cookie.match(/csrftoken=([^;]+)/)[1];
+const nomFrec={mensual:'Mensual',semanal:'Semanal',quincenal:'Quincenal',anual:'Anual'};
+const sg=(r)=>r.tipo==='gasto'?-r.monto:r.monto;
+
+async function enviar(url,payload){
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload||{})});
+ const j=await res.json();
+ if(!res.ok)throw new Error(j.error||'Ocurrió un error.');
+ D=j;pintar();return j;
+}
+
+function pintar(){
+ const p=D.pendientes||[];
+ $('pend').innerHTML=p.length
+  ?'<ul class="list-unstyled mb-0">'+p.map(r=>`<li class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-bottom"><span>${esc(r.nombre)}<br><small class="${r.atrasado?'text-danger fw-medium':'text-secondary'}">${r.atrasado?'Atrasado · ':'Vence '}${fmtFecha(r.proximo_vencimiento)} · ${esc(r.cuenta)}</small></span><span class="text-nowrap"><b class="me-3 t-${r.tipo}">${peso(sg(r),true)}</b><button class="btn btn-sm btn-outline-success" data-c="${r.id}">Confirmar</button> <button class="btn btn-sm btn-outline-secondary" data-o="${r.id}">Omitir</button></span></li>`).join('')+'</ul>'
+  :'<p class="text-secondary mb-0">No hay pagos pendientes este mes.</p>';
+
+ const recs=D.recurrentes||[];
+ $('recsVacio').classList.toggle('d-none',recs.length>0);
+ $('recs').innerHTML=recs.map(r=>`<tr class="${r.activo?'':'text-secondary'}">
+  <td>${esc(r.nombre)}</td>
+  <td><span class="badge-t b-${r.tipo}">${r.tipo==='gasto'?'Gasto':'Ingreso'}</span></td>
+  <td class="num">${peso(r.monto)}</td>
+  <td>${nomFrec[r.frecuencia]||esc(r.frecuencia)}</td>
+  <td>${fmtFecha(r.proximo_vencimiento)}</td>
+  <td>${esc(r.cuenta)} · ${esc(r.categoria)}</td>
+  <td class="text-nowrap">${r.naturaleza==='fijo'?'<span class="badge-t b-fijo">Fijo</span>':''} ${r.es_suscripcion?'<span class="badge-t b-disp">Suscripción</span>':''}</td>
+  <td><input type="checkbox" class="form-check-input" data-a="${r.id}" ${r.activo?'checked':''} aria-label="Activar o pausar ${esc(r.nombre)}"></td>
+  <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-e="${r.id}">Editar</button></td>
+ </tr>`).join('');
+}
+
+const mC=new bootstrap.Modal($('mC'));
+const mR=new bootstrap.Modal($('mR'));
+let curConfirm=null, editRec=null;
+
+function poblarCuentasCategorias(tipo,ctaId,catId){
+ const ctas=D.cuentas.filter(c=>!c.archivada||c.id===ctaId);
+ $('rCuenta').innerHTML=ctas.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
+ if(ctaId)$('rCuenta').value=ctaId;
+ const cats=(D.categorias[tipo]||[]).filter(c=>!c.archivada||c.id===catId);
+ $('rCat').innerHTML='<option value="">Elegir…</option>'+cats.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
+ if(catId)$('rCat').value=catId;
+ $('rSusc').disabled=tipo!=='gasto';
+ if(tipo!=='gasto')$('rSusc').checked=false;
+}
+
+$('rTipo').onchange=()=>poblarCuentasCategorias($('rTipo').value,+$('rCuenta').value||null,null);
+
+$('btnNuevo').onclick=()=>{
+ editRec=null;errBox('rErr','');
+ $('rTit').textContent='Nuevo recurrente';
+ $('rNombre').value='';$('rTipo').value='gasto';$('rMonto').value='';
+ $('rFrec').value='mensual';$('rProx').value=D.hoy;$('rNat').value='fijo';
+ $('rSusc').checked=false;$('rActivo').checked=true;
+ poblarCuentasCategorias('gasto',null,null);
+ mR.show();
+};
+
+$('rGuardar').onclick=async()=>{
+ const nombre=$('rNombre').value.trim(), mv=$('rMonto').value.trim(), prox=$('rProx').value;
+ if(!nombre)return errBox('rErr','Falta el nombre.');
+ if(!/^[1-9]\d*$/.test(mv))return errBox('rErr','El monto debe ser un entero mayor a 0.');
+ if(!$('rCuenta').value)return errBox('rErr','Debes elegir una cuenta.');
+ if(!$('rCat').value)return errBox('rErr','Debes elegir una categoría.');
+ if(!prox)return errBox('rErr','Debes indicar el próximo vencimiento.');
+ const payload={
+  nombre,
+  tipo:$('rTipo').value,
+  monto:+mv,
+  cuenta:+$('rCuenta').value,
+  categoria:+$('rCat').value,
+  frecuencia:$('rFrec').value,
+  proximo_vencimiento:prox,
+  naturaleza:$('rNat').value,
+  es_suscripcion:$('rSusc').checked,
+  activo:$('rActivo').checked,
+ };
+ $('rGuardar').disabled=true;
+ try{
+  const url=editRec?`/planificado/${editRec.id}/editar/`:'/planificado/crear/';
+  await enviar(url,payload);
+  mR.hide();aviso(editRec?'Recurrente actualizado.':'Recurrente creado.','success');
+ }catch(e){errBox('rErr',e.message);}
+ finally{$('rGuardar').disabled=false;}
+};
+
+document.body.addEventListener('click',async(e)=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.c){
+  const r=D.recurrentes.find(x=>x.id===+b.dataset.c);if(!r)return;
+  curConfirm=r;errBox('cErr','');
+  $('cM').value=r.monto;
+  $('cF').max=D.hoy;
+  $('cF').value=r.proximo_vencimiento>D.hoy?D.hoy:r.proximo_vencimiento;
+  $('cN').value=r.nombre;
+  $('cT').textContent=`${r.nombre} · ${r.categoria}`;
+  mC.show();
+ }else if(b.dataset.o){
+  const r=D.recurrentes.find(x=>x.id===+b.dataset.o);if(!r)return;
+  b.disabled=true;
+  try{
+   const j=await enviar(`/planificado/${r.id}/omitir/`,{});
+   aviso(`«${j.nombre}» omitido; próximo vencimiento ${fmtFecha(j.proximo_nuevo)}.`,'info');
+  }catch(err){aviso(err.message,'danger');}
+  finally{b.disabled=false;}
+ }else if(b.dataset.e){
+  const r=D.recurrentes.find(x=>x.id===+b.dataset.e);if(!r)return;
+  editRec=r;errBox('rErr','');
+  $('rTit').textContent='Editar recurrente';
+  $('rNombre').value=r.nombre;$('rTipo').value=r.tipo;$('rMonto').value=r.monto;
+  $('rFrec').value=r.frecuencia;$('rProx').value=r.proximo_vencimiento;$('rNat').value=r.naturaleza;
+  $('rSusc').checked=r.es_suscripcion;$('rActivo').checked=r.activo;
+  poblarCuentasCategorias(r.tipo,r.cuenta_id,r.categoria_id);
+  mR.show();
+ }
+});
+
+document.body.addEventListener('change',async(e)=>{
+ if(!e.target.dataset.a)return;
+ try{
+  await enviar(`/planificado/${e.target.dataset.a}/toggle/`,{});
+  aviso('','');
+ }catch(err){aviso(err.message,'danger');pintar();}
+});
+
+$('cOk').onclick=async()=>{
+ if(!curConfirm)return;
+ const mv=$('cM').value.trim(), f=$('cF').value;
+ if(!/^[1-9]\d*$/.test(mv))return errBox('cErr','El monto debe ser un entero mayor a 0.');
+ if(!f||f>D.hoy)return errBox('cErr','La fecha no puede ser futura.');
+ $('cOk').disabled=true;
+ try{
+  const j=await enviar(`/planificado/${curConfirm.id}/confirmar/`,{monto:+mv,fecha:f,nota:$('cN').value});
+  mC.hide();
+  aviso(`Se registró «${j.nombre}» por ${peso(j.monto_confirmado)} el ${fmtFecha(j.fecha_confirmada)}. Próximo vencimiento: ${fmtFecha(j.proximo_nuevo)}.`,'success');
+ }catch(err){errBox('cErr',err.message);}
+ finally{$('cOk').disabled=false;}
+};
+
+pintar();
+</script></body></html>

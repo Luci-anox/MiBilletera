@@ -17,8 +17,9 @@
  <div id="aviso"></div>
  <div class="card"><div class="card-body">
   <div class="table-responsive"><table class="table align-middle">
-   <thead><tr class="small text-secondary"><th>Tipo</th><th>Monto</th><th>Categoría</th><th>Cuenta</th><th>Nota</th><th>Fijo</th><th></th></tr></thead>
+   <thead><tr class="small text-secondary"><th>Tipo</th><th>Monto</th><th>Categoría</th><th>Cuenta</th><th>Nota</th><th>Etiquetas</th><th>Fijo</th><th></th></tr></thead>
    <tbody id="lineas"></tbody></table></div>
+  <datalist id="listaEtiquetas"></datalist>
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
    <button class="btn btn-outline-secondary btn-sm" id="agregar">+ Agregar línea</button>
    <div><span class="me-3">Ingresos <b class="t-ingreso" id="tIng">$0</b></span><span class="me-3">Gastos <b class="t-gasto" id="tGas">$0</b></span>
@@ -31,8 +32,12 @@ nav('registro');
 const D=JSON.parse(document.getElementById('datos').textContent);
 const $=(id)=>document.getElementById(id), hoyIso=D.hoy;
 const f=$('fecha');f.max=hoyIso;f.value=new URLSearchParams(location.search).get('fecha')||hoyIso;
-const aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${t}</div>`;
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=`<div class="alert alert-${c} py-2">${esc(t)}</div>`;
 const opts=(a)=>a.map(x=>{const o=new Option(x.nombre,x.id);return o.outerHTML}).join('');
+function actualizarDatalist(){
+ $('listaEtiquetas').innerHTML=(D.etiquetas||[]).map(e=>`<option value="${esc(e.nombre)}"></option>`).join('');
+}
 function linea(){
  const tr=document.createElement('tr');
  tr.innerHTML=`<td><select class="form-select form-select-sm t"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></td>
@@ -40,6 +45,7 @@ function linea(){
  <td><select class="form-select form-select-sm c"></select></td>
  <td><select class="form-select form-select-sm u">${opts(D.cuentas)}</select></td>
  <td><input class="form-control form-control-sm n" placeholder="Opcional"></td>
+ <td><input class="form-control form-control-sm et" list="listaEtiquetas" placeholder="Separadas por ," title="Opcional. Separa varias con comas; si no existen se crean."></td>
  <td><input type="checkbox" class="form-check-input fj"></td>
  <td><button class="btn btn-sm btn-outline-danger x" title="Quitar línea">✕</button></td>`;
  const t=tr.querySelector('.t'),c=tr.querySelector('.c');
@@ -51,6 +57,7 @@ function linea(){
 }
 function suma(){let i=0,g=0;document.querySelectorAll('#lineas tr').forEach(r=>{const v=parseInt(r.querySelector('.m').value)||0;r.querySelector('.t').value==='gasto'?g+=v:i+=v});
  $('tIng').textContent=peso(i);$('tGas').textContent=peso(g)}
+actualizarDatalist();
 $('agregar').onclick=linea;linea();
 $('sinGastos').hidden=true; // Bloque 4
 $('guardar').onclick=async()=>{
@@ -60,14 +67,15 @@ $('guardar').onclick=async()=>{
   if(!m&&!c)continue;
   if(!/^[1-9]\d*$/.test(m))return aviso('El monto debe ser un entero mayor a 0.','danger');
   if(!c)return aviso('Falta la categoría en una línea.','danger');
-  lineas.push({tipo:q('.t').value,monto:+m,categoria:+c,cuenta:+q('.u').value,nota:q('.n').value,fijo:q('.fj').checked});
+  lineas.push({tipo:q('.t').value,monto:+m,categoria:+c,cuenta:+q('.u').value,nota:q('.n').value,etiquetas:q('.et').value,fijo:q('.fj').checked});
  }
  if(!lineas.length)return aviso('No hay líneas para guardar.','warning');
  $('guardar').disabled=true;
  try{
-  const res=await fetch('/registro/',{method:'POST',headers:{'X-CSRFToken':document.cookie.match(/csrftoken=([^;]+)/)[1]},body:JSON.stringify({fecha:f.value,lineas})});
+  const res=await fetch('/registro/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.cookie.match(/csrftoken=([^;]+)/)[1]},body:JSON.stringify({fecha:f.value,lineas})});
   const j=await res.json();
   if(!res.ok)return aviso(j.error,'danger');
+  if(j.etiquetas){D.etiquetas=j.etiquetas;actualizarDatalist();}
   $('lineas').innerHTML='';linea();suma();aviso(`Se guardaron ${j.guardados} movimiento(s).`,'success');
  }catch(e){aviso('No se pudo guardar. Revisa que la app siga abierta.','danger')}
  finally{$('guardar').disabled=false}

@@ -14,10 +14,25 @@
   <a href="/registro/" class="btn btn-brand">+ Registrar día</a>
  </div>
  <div id="aviso"></div>
+ <div class="card mb-3"><div class="card-body">
+  <div class="row g-2 align-items-end" id="panelFiltros">
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fDesde">Desde</label><input type="date" id="fDesde" class="form-control form-control-sm"></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fHasta">Hasta</label><input type="date" id="fHasta" class="form-control form-control-sm"></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fTipo">Tipo</label><select id="fTipo" class="form-select form-select-sm"><option value="">Todos</option><option value="ingreso">Ingreso</option><option value="gasto">Gasto</option><option value="transferencia">Transferencia</option><option value="ajuste">Ajuste</option></select></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fCat">Categoría</label><select id="fCat" class="form-select form-select-sm"></select></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fCuenta">Cuenta</label><select id="fCuenta" class="form-select form-select-sm"></select></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fTag">Etiqueta</label><select id="fTag" class="form-select form-select-sm"></select></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fNat">Naturaleza</label><select id="fNat" class="form-select form-select-sm"><option value="">Todas</option><option value="fijo">Fijo</option><option value="variable">Variable</option></select></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fMin">Monto mínimo</label><input type="number" min="0" step="1" id="fMin" class="form-control form-control-sm"></div>
+   <div class="col-6 col-md-3 col-xl-2"><label class="form-label small text-secondary mb-1" for="fMax">Monto máximo</label><input type="number" min="0" step="1" id="fMax" class="form-control form-control-sm"></div>
+   <div class="col-md-6 col-xl-4"><label class="form-label small text-secondary mb-1" for="fQ">Buscar en la nota</label><input id="fQ" class="form-control form-control-sm" placeholder="Ej: cumpleaños"></div>
+   <div class="col-md-6 col-xl-2"><button class="btn btn-outline-secondary btn-sm w-100" id="limpiar" type="button">Limpiar filtros</button></div>
+  </div>
+ </div></div>
  <div class="card"><div class="card-body">
   <div class="d-flex flex-wrap justify-content-between mb-2 small"><span class="text-secondary" id="cuenta_n"></span><span><span class="me-3">Ingresos <b class="t-ingreso" id="sIng"></b></span><span>Gastos <b class="t-gasto" id="sGas"></b></span></span></div>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>Cuenta</th><th></th><th class="num">Monto</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>
-  <p class="text-secondary text-center my-4 d-none" id="vacio">No hay movimientos registrados en este mes.</p>
+  <p class="text-secondary text-center my-4 d-none" id="vacio">Ningún movimiento coincide con los filtros. Limpia los filtros para ver todo el mes.</p>
  </div></div>
 </main>
 <div class="modal fade" id="mEditar" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Editar movimiento</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -28,11 +43,13 @@
   <div class="col-6"><label class="form-label small" for="eCuenta">Cuenta</label><select id="eCuenta" class="form-select"></select></div>
   <div class="col-8"><label class="form-label small" for="eNota">Nota</label><input id="eNota" class="form-control" placeholder="Opcional"></div>
   <div class="col-4"><label class="form-label small" for="eNat">Naturaleza</label><select id="eNat" class="form-select"><option value="variable">Variable</option><option value="fijo">Fijo</option></select></div>
+  <div class="col-12"><label class="form-label small" for="eTags">Etiquetas</label><input id="eTags" class="form-control" list="listaEtiquetas" placeholder="Opcional, separadas por comas"></div>
  </div></div>
  <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="eGuardar">Guardar cambios</button></div></div></div></div>
 <div class="modal fade" id="mBorrar" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Borrar movimiento</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
  <div class="modal-body"><div id="bErr"></div><p class="mb-1" id="bTxt"></p><p class="small text-secondary mb-0">El borrado es definitivo: no hay papelera ni deshacer. Solo un respaldo puede recuperarlo.</p></div>
  <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-danger" id="bConfirmar">Borrar</button></div></div></div></div>
+<datalist id="listaEtiquetas"></datalist>
 <script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
 <script>
 nav('movimientos');
@@ -44,35 +61,92 @@ const errBox=(id,t)=>$(id).innerHTML=t?`<div class="alert alert-danger py-2">${e
 const csrf=()=>document.cookie.match(/csrftoken=([^;]+)/)[1];
 const descM=(m)=>m.tipo==='transferencia'?'Transferencia':m.tipo==='ajuste'?'Ajuste de saldo':m.categoria;
 const valM=(m)=>m.tipo==='gasto'||(m.tipo==='ajuste'&&m.resta)?-m.monto:m.monto;
-let editMov=null, borrarId=null;
+let editMov=null, borrarId=null, qTimer=null;
+
+function filtrosActuales(){
+ return {
+  desde:$('fDesde').value,
+  hasta:$('fHasta').value,
+  tipo:$('fTipo').value,
+  categoria:$('fCat').value,
+  cuenta:$('fCuenta').value,
+  etiqueta:$('fTag').value,
+  naturaleza:$('fNat').value,
+  min:$('fMin').value.trim(),
+  max:$('fMax').value.trim(),
+  q:$('fQ').value.trim(),
+ };
+}
+
+function queryDeFiltros(f){
+ const p=new URLSearchParams();
+ p.set('desde',f.desde);p.set('hasta',f.hasta);
+ ['tipo','categoria','cuenta','etiqueta','naturaleza','min','max','q'].forEach(k=>{if(f[k])p.set(k,f[k]);});
+ return p.toString();
+}
+
+function poblarOpcionesFiltros(){
+ const todasCats=[...D.categorias.gasto.map(c=>({...c,tipo:'Gasto'})),...D.categorias.ingreso.map(c=>({...c,tipo:'Ingreso'}))];
+ $('fCat').innerHTML='<option value="">Todas</option>'+todasCats.map(c=>`<option value="${c.id}">${esc(c.nombre)} (${c.tipo}${c.archivada?', archivada':''})</option>`).join('');
+ $('fCuenta').innerHTML='<option value="">Todas</option>'+D.cuentas.map(c=>`<option value="${c.id}">${esc(c.nombre)}${c.archivada?' (archivada)':''}</option>`).join('');
+ $('fTag').innerHTML='<option value="">Todas</option>'+(D.etiquetas||[]).map(t=>`<option value="${t.id}">${esc(t.nombre)}${t.archivada?' (archivada)':''}</option>`).join('');
+ $('listaEtiquetas').innerHTML=(D.etiquetas||[]).filter(t=>!t.archivada).map(t=>`<option value="${esc(t.nombre)}"></option>`).join('');
+}
+
+function sincronizarFiltrosUI(){
+ const f=D.filtros||{};
+ $('fDesde').value=f.desde||'';
+ $('fHasta').value=f.hasta||'';
+ $('fTipo').value=f.tipo||'';
+ $('fCat').value=f.categoria||'';
+ $('fCuenta').value=f.cuenta||'';
+ $('fTag').value=f.etiqueta||'';
+ $('fNat').value=f.naturaleza||'';
+ $('fMin').value=f.min||'';
+ $('fMax').value=f.max||'';
+ $('fQ').value=f.q||'';
+}
+
+async function aplicarFiltros(extra){
+ const f=extra||filtrosActuales();
+ const qs=queryDeFiltros(f);
+ const res=await fetch(`/movimientos/?${qs}`,{headers:{'X-Requested-With':'fetch'}});
+ if(!res.ok)return aviso('No se pudo cargar los movimientos.','danger');
+ D=await res.json();
+ history.replaceState(null,'',`/movimientos/?${qs}`);
+ aviso('','');poblarOpcionesFiltros();sincronizarFiltrosUI();pintar();
+}
 
 async function cargarMes(mes){
- const res=await fetch(`/movimientos/?mes=${encodeURIComponent(mes)}`,{headers:{'X-Requested-With':'fetch'}});
- if(!res.ok)return aviso('No se pudo cargar el mes.','danger');
- D=await res.json();
- history.replaceState(null,'',`/movimientos/?mes=${encodeURIComponent(D.mes)}`);
- aviso('','');pintar();
+ const f=filtrosActuales();
+ const [a,m]=mes.split('-').map(Number);
+ const ult=new Date(a,m,0).getDate();
+ f.desde=`${a}-${String(m).padStart(2,'0')}-01`;
+ f.hasta=`${a}-${String(m).padStart(2,'0')}-${String(ult).padStart(2,'0')}`;
+ await aplicarFiltros(f);
 }
 
 async function enviar(url,payload){
  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
  const j=await res.json();
  if(!res.ok)throw new Error(j.error||'Ocurrió un error.');
- D=j;pintar();return j;
+ D=j;poblarOpcionesFiltros();sincronizarFiltrosUI();pintar();return j;
 }
 
 function pintar(){
- $('tituloMes').textContent=`Movimientos · ${D.mes_label}`;
- $('eFecha').max=D.hoy;
  const f=D.movimientos;
+ const soloMes=D.filtros&&D.filtros.desde&&D.filtros.hasta&&D.filtros.desde.slice(0,7)===D.filtros.hasta.slice(0,7);
+ $('tituloMes').textContent=soloMes?`Movimientos · ${D.mes_label}`:'Movimientos';
+ $('eFecha').max=D.hoy;
  $('filas').innerHTML=f.map(m=>{
   const v=valM(m), sig=m.tipo==='transferencia'?peso(m.monto):peso(v,true);
   const dot=m.categoria?`<i class="dot" style="background:${esc(m.color)}"></i>`:'';
   const nota=m.nota?`<br><small class="text-secondary">${esc(m.nota)}</small>`:'';
+  const tags=(m.etiquetas&&m.etiquetas.length)?`<div class="mt-1 d-flex flex-wrap gap-1">${m.etiquetas.map(t=>`<span class="badge-t b-disp">${esc(t.nombre)}</span>`).join('')}</div>`:'';
   const cta=esc(m.cuenta)+(m.destino?' → '+esc(m.destino):'');
   const fijo=(m.naturaleza==='fijo'&&m.tipo!=='transferencia'&&m.tipo!=='ajuste')?'<span class="badge-t b-fijo">Fijo</span>':'';
-  return `<tr><td>${fmtFecha(m.fecha)}</td><td><span class="badge-t b-${m.tipo}">${esc(m.tipo[0].toUpperCase()+m.tipo.slice(1))}</span></td>
-   <td>${dot}${esc(descM(m))}${nota}</td>
+  return `<tr><td class="text-nowrap">${fmtFecha(m.fecha)}</td><td><span class="badge-t b-${m.tipo}">${esc(m.tipo[0].toUpperCase()+m.tipo.slice(1))}</span></td>
+   <td>${dot}${esc(descM(m))}${nota}${tags}</td>
    <td>${cta}</td><td>${fijo}</td>
    <td class="num fw-semibold t-${m.tipo}">${sig}</td>
    <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary" data-e="${m.id}">Editar</button> <button class="btn btn-sm btn-outline-danger" data-b="${m.id}">Borrar</button></td></tr>`;
@@ -85,6 +159,15 @@ function pintar(){
 
 $('mAnt').onclick=()=>cargarMes(D.mes_ant);
 $('mSig').onclick=()=>cargarMes(D.mes_sig);
+$('limpiar').onclick=()=>aplicarFiltros({
+ desde:D.mes_def_inicio,hasta:D.mes_def_fin,tipo:'',categoria:'',cuenta:'',etiqueta:'',naturaleza:'',min:'',max:'',q:''
+});
+
+['fDesde','fHasta','fTipo','fCat','fCuenta','fTag','fNat'].forEach(id=>$(id).addEventListener('change',()=>aplicarFiltros()));
+['fMin','fMax','fQ'].forEach(id=>$(id).addEventListener('input',()=>{
+ clearTimeout(qTimer);
+ qTimer=setTimeout(()=>aplicarFiltros(),250);
+}));
 
 const mE=new bootstrap.Modal($('mEditar')),mB=new bootstrap.Modal($('mBorrar'));
 
@@ -94,6 +177,7 @@ $('filas').onclick=(ev)=>{
   const m=D.movimientos.find(x=>x.id===+b.dataset.e);if(!m)return;
   editMov=m;errBox('eErr','');
   $('eFecha').value=m.fecha;$('eMonto').value=m.monto;$('eNota').value=m.nota;$('eNat').value=m.naturaleza;
+  $('eTags').value=(m.etiquetas||[]).map(t=>t.nombre).join(', ');
   const ctas=D.cuentas.filter(c=>!c.archivada||c.id===m.cuenta_id);
   $('eCuenta').innerHTML=ctas.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
   $('eCuenta').value=m.cuenta_id;
@@ -121,7 +205,7 @@ $('eGuardar').onclick=async()=>{
  if(!f||f>D.hoy)return errBox('eErr','La fecha no puede ser futura.');
  if(!/^[1-9]\d*$/.test(mv))return errBox('eErr','El monto debe ser un entero mayor a 0.');
  if(esCat&&!$('eCat').value)return errBox('eErr','La categoría es obligatoria.');
- const payload={fecha:f,monto:+mv,cuenta:+$('eCuenta').value,nota:$('eNota').value,mes:D.mes};
+ const payload={fecha:f,monto:+mv,cuenta:+$('eCuenta').value,nota:$('eNota').value,etiquetas:$('eTags').value,filtros:filtrosActuales()};
  if(esCat){payload.categoria=+$('eCat').value;payload.naturaleza=$('eNat').value;}
  $('eGuardar').disabled=true;
  try{
@@ -134,10 +218,12 @@ $('bConfirmar').onclick=async()=>{
  if(borrarId===null)return;
  $('bConfirmar').disabled=true;
  try{
-  await enviar(`/movimientos/${borrarId}/borrar/`,{mes:D.mes});
+  await enviar(`/movimientos/${borrarId}/borrar/`,{filtros:filtrosActuales()});
   mB.hide();aviso('Movimiento borrado definitivamente.','info');
  }catch(e){errBox('bErr',e.message);}finally{$('bConfirmar').disabled=false;}
 };
 
+poblarOpcionesFiltros();
+sincronizarFiltrosUI();
 pintar();
 </script></body></html>

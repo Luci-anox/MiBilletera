@@ -1,0 +1,98 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendario · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+   <button class="btn btn-sm btn-outline-secondary" id="mAnt" type="button" title="Mes anterior">◀</button>
+   <h1 class="h4 mb-0" id="tituloMes">Calendario</h1>
+   <button class="btn btn-sm btn-outline-secondary" id="mSig" type="button" title="Mes siguiente">▶</button>
+  </div>
+  <a href="/registro/" class="btn btn-brand">+ Registrar día</a>
+ </div>
+ <div id="aviso"></div>
+ <div class="row g-3">
+  <div class="col-lg-8"><div class="card"><div class="card-body">
+   <div class="cal mb-1"><div class="cal-h">Lun</div><div class="cal-h">Mar</div><div class="cal-h">Mié</div><div class="cal-h">Jue</div><div class="cal-h">Vie</div><div class="cal-h">Sáb</div><div class="cal-h">Dom</div><div class="cal-h">Semana</div></div>
+   <div class="cal" id="grid"></div>
+   <div class="small mt-3 d-flex flex-wrap justify-content-between gap-2"><span class="text-secondary">Semanas de lunes a domingo, cortadas en los límites del mes.</span><span><span class="me-3">Ingresos <b class="t-ingreso" id="mIng"></b></span><span>Gastos <b class="t-gasto" id="mGas"></b></span></span></div>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="calendar"></span><span class="panel-title" id="dTit">Detalle</span></div><div class="card-body"><div id="dLista"></div><div id="dAcc" class="mt-3"></div></div></div></div>
+ </div>
+</main>
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('calendario');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const descM=(m)=>m.tipo==='transferencia'?'Transferencia':m.tipo==='ajuste'?'Ajuste de saldo':m.categoria;
+const valM=(m)=>m.tipo==='gasto'||(m.tipo==='ajuste'&&m.resta)?-m.monto:m.monto;
+const ymd=(d)=>`${D.mes}-${String(d).padStart(2,'0')}`;
+const diaInicial=()=>D.mes===D.hoy.slice(0,7)?+D.hoy.slice(8,10):1;
+let sel=diaInicial();
+
+async function cargarMes(mes){
+ const res=await fetch(`/calendario/?mes=${encodeURIComponent(mes)}`,{headers:{'X-Requested-With':'fetch'}});
+ if(!res.ok)return aviso('No se pudo cargar el mes.','danger');
+ D=await res.json();
+ sel=diaInicial();
+ history.replaceState(null,'',`/calendario/?mes=${encodeURIComponent(D.mes)}`);
+ aviso('','');pintar();
+}
+
+function pintar(){
+ $('tituloMes').textContent=D.mes_label;
+ const dias=D.dias_mes, desfase=D.primer_dia_semana;
+ const celdas=Math.ceil((desfase+dias)/7)*7;
+ let h='', semIdx=0;
+ for(let c=0;c<celdas;c++){
+  const d=c-desfase+1;
+  if(d<1||d>dias){
+   h+='<div class="dia vacio"></div>';
+  }else{
+   const f=ymd(d), fut=f>D.hoy, esHoy=f===D.hoy;
+   const t=D.totales_dia[String(d)]||{ingresos:0,gastos:0};
+   h+=`<div class="dia ${fut?'fut':''} ${esHoy?'hoy':''} ${d===sel?'sel':''}" data-d="${d}"><span class="n">${d}${esHoy?' · hoy':''}</span>`
+    +(t.ingresos?`<div class="t-ingreso">+${$$(t.ingresos)}</div>`:'')
+    +(t.gastos?`<div class="t-gasto">−${$$(t.gastos)}</div>`:'')
+    +'</div>';
+  }
+  if(c%7===6){
+   const s=D.semanas[semIdx++]||{ingresos:0,gastos:0};
+   h+=`<div class="sem"><span class="t-ingreso">+${$$(s.ingresos)}</span><span class="t-gasto">−${$$(s.gastos)}</span></div>`;
+  }
+ }
+ $('grid').innerHTML=h;
+ $('mIng').textContent=peso(D.total_ingresos,true);
+ $('mGas').textContent=peso(-D.total_gastos);
+ detalle();
+}
+
+function detalle(){
+ const f=ymd(sel), fut=f>D.hoy;
+ const ms=D.movimientos_dia[String(sel)]||[];
+ $('dTit').textContent='Detalle del '+fmtFecha(f);
+ if(ms.length){
+  $('dLista').innerHTML='<ul class="list-unstyled mb-0">'+ms.map(m=>{
+   const dot=m.categoria?`<i class="dot" style="background:${esc(m.color)}"></i>`:'';
+   const cta=esc(m.cuenta)+(m.destino?' → '+esc(m.destino):'')+(m.nota?' · '+esc(m.nota):'');
+   const sig=m.tipo==='transferencia'?peso(m.monto):peso(valM(m),true);
+   return `<li class="d-flex justify-content-between align-items-start gap-2 py-2 border-bottom"><span>${dot}${esc(descM(m))}<br><small class="text-secondary">${cta}</small></span><b class="text-nowrap t-${m.tipo}">${sig}</b></li>`;
+  }).join('')+'</ul>';
+ }else{
+  $('dLista').innerHTML=`<p class="text-secondary mb-0">${fut?'Esta fecha aún no llega.':'Sin movimientos este día.'}</p>`;
+ }
+ $('dAcc').innerHTML=fut?'':`<a class="btn btn-outline-secondary btn-sm" href="/registro/?fecha=${encodeURIComponent(f)}">+ Agregar movimiento</a>`;
+}
+
+$('grid').onclick=(e)=>{
+ const c=e.target.closest('.dia[data-d]');if(!c)return;
+ sel=+c.dataset.d;pintar();
+};
+$('mAnt').onclick=()=>cargarMes(D.mes_ant);
+$('mSig').onclick=()=>cargarMes(D.mes_sig);
+pintar();
+</script></body></html>
