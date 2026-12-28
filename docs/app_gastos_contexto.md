@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Versión** | **2.0** |
-| **Última actualización** | 27 de diciembre de 2026 |
-| **Fase actual** | **Bloque 3 (Análisis y planificación) completado y probado** → siguiente: Bloque 4 (Extras) |
+| **Versión** | **2.1** |
+| **Última actualización** | 28 de diciembre de 2026 |
+| **Fase actual** | **Bloque 3 (Análisis y planificación) corregido y probado** → siguiente: Bloque 4 (Extras) |
 | **Fecha objetivo de uso real** | **1 de enero de 2027** |
 | **Idioma de trabajo** | Español |
 
@@ -755,7 +755,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 0. Prototipo | 🟡 Las 11 pantallas construidas; falta la revisión y aprobación del dueño |
 | 1. Núcleo | ✅ Completado y probado (pasos 1 a 6: entorno, registro, cuentas, categorías, movimientos, respaldos y tests) |
 | 2. Reportes base | ✅ Completado y probado (F-10 Inicio, F-11 Resumen anual, F-15 gráficos y tests) |
-| 3. Análisis y planificación | ✅ Completado y probado (F-07, F-17, F-16, F-18, F-13, F-21 diaria, R-08 filtro, F-12/R-10 sin descuento de recurrentes, R-11 simple y tests) |
+| 3. Análisis y planificación | ✅ Completado y probado (F-07, F-17, F-16, F-18, F-13, F-21 diaria, R-08 filtro solo ing./gasto, R-10/F-12 con recurrentes, R-11 simple, correcciones del 28-dic y tests) |
 | 4. Extras | ⬜ Pendiente |
 | Pruebas y puesta en marcha | ⬜ Pendiente |
 
@@ -776,6 +776,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 1.8 | 26-dic-2026 | Paso 6 del Bloque 1: tests automáticos en verde y arreglo de edición de transferencias con cuentas archivadas (17.9) |
 | 1.9 | 27-dic-2026 | Bloque 2 completado y probado: app `reportes`, Inicio (`/` y `/inicio/`), Resumen anual (`/anual/`), gráficos Chart.js locales y tests (17.10) |
 | 2.0 | 27-dic-2026 | Bloque 3 completado y probado: etiquetas (F-07), filtros (F-17/R-08), calendario y semanas (F-16/F-18), app `planificacion` (F-13), evolución diaria en `/anual/` (F-21), Libre por día (F-12) y Próximos pagos en Inicio (17.11) |
+| 2.1 | 28-dic-2026 | Correcciones de revisión del Bloque 3: R-10/F-12 descontando recurrentes activos (incluidos atrasados y repeticiones semanales/quincenales), rechazo de archivados al confirmar, `fQ` sin sobrescritura con foco, filtro naturaleza solo ingresos/gastos, edición de cuenta destino en transferencias, verificación offline y 42 tests OK (17.12) |
 
 ### 17.3 Registro de decisiones
 
@@ -807,8 +808,11 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 27-dic-2026 | Evolución diaria del patrimonio (F-21): se ubica en `/anual/` con selector Año (mensual) / Mes (diaria) |
 | 27-dic-2026 | Fijo vs. variable (R-08): por ahora solo como filtro en `/movimientos/` |
 | 27-dic-2026 | Frecuencia quincenal de recurrentes: `+15 días` fijos |
-| 27-dic-2026 | R-10: todavía no se descuentan recurrentes en el cálculo de disponible real (`Libre por día = Disponible ÷ días restantes`) |
+| 27-dic-2026 | ~~R-10: todavía no se descuentan recurrentes en el cálculo de disponible real (`Libre por día = Disponible ÷ días restantes`)~~ *(reemplazada el 28-dic-2026)* |
 | 27-dic-2026 | Panel de suscripciones (R-09): queda para el Bloque 4 (en Bloque 3 solo se guarda el campo y se muestra el badge) |
+| 28-dic-2026 | R-10/F-12 (reemplaza la del 27-dic): sí se descuentan los gastos recurrentes activos hasta fin del mes actual (incluidos atrasados y todas las repeticiones semanales/quincenales). Solo aplica al mes actual |
+| 28-dic-2026 | Al filtrar por naturaleza (R-08) solo se incluyen ingresos y gastos; al editar una transferencia se permite cambiar la cuenta destino (distinta del origen y sin mover a cuentas archivadas) |
+| 28-dic-2026 | Aprobados: bloquear movimientos anteriores a `fecha_saldo_inicial` (incluida cuenta destino) y confirmar/omitir pagos planificados desde Inicio (flujo 10.2). Admin de Django pospuesto para después del 1-ene |
 
 ### 17.8 Notas del cierre del Bloque 1 (25-dic)
 
@@ -849,6 +853,21 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 - **Pendiente para Bloque 4:** Metas (`R-05`), Día sin gastos y aviso de días sin registrar (`N-02`, `N-03`), panel de suscripciones (`R-09`), regla 50/30/20 (`F-14`) y proyección de fin de mes (`F-20`).
 - **Tests:** `../.venv/bin/python manage.py test cuentas movimientos planificacion respaldos reportes -v 2` → **38 tests OK**.
 - **Aviso de calendario (no es decisión):** hoy es 27-dic; quedan 5 días hasta el 1-ene con el Bloque 4 pendiente. El orden de recorte de la sección 15 sigue vigente (`F-20 → F-14 → R-09 → N-03 → R-05`).
+
+### 17.12 Notas de correcciones del Bloque 3 (28-dic)
+
+- **R-10 y F-12 (`reportes/servicio.py`):** `pendientes_gasto_mes` ahora suma los `Recurrente` activos de tipo `gasto` con `proximo_vencimiento <= fin_mes_actual`, incluidos atrasados y todas las repeticiones de semanales/quincenales dentro del mes. Solo aplica al mes actual (en otros meses: `pendientes = 0`, `disponible_real = disponible`, `libre_por_dia = None`).
+- **Validaciones corregidas:**
+  - `planificacion/views.py` (`recurrente_confirmar`): rechaza si la cuenta o categoría del recurrente está archivada.
+  - `movimientos/views.py` (`_serializar_movimientos`): el filtro `naturaleza` solo incluye `ingreso` y `gasto` (excluye transferencias y ajustes).
+  - `movimientos/views.py` (`movimiento_editar`) y `templates/movimientos.html`: permite cambiar `cuenta_destino` en transferencias (origen ≠ destino; no permite mover a otra cuenta archivada, sí conservar la actual si ya estaba archivada).
+  - `templates/movimientos.html` (`sincronizarFiltrosUI`): no reescribe `fQ` mientras tiene el foco (corrige borrado del espacio al escribir).
+- **Verificación offline:** confirmada existencia local de `static/bootstrap/`, `static/chartjs/` y `static/img/logo.png`; cero URLs externas en plantillas, CSS y JS propios; las 10 vistas principales responden HTTP 200.
+- **Aprobados e implementados (28-dic):**
+  - `movimientos/models.py` (`Movimiento.clean`): bloquea movimientos con fecha anterior a `fecha_saldo_inicial` de la cuenta (incluida `cuenta_destino` en transferencias).
+  - `templates/inicio.html` y `reportes/views.py`: confirmar u omitir pagos planificados directamente desde Inicio (con `@ensure_csrf_cookie`).
+- **Pospuesto:** admin de Django (sección 12.1) para después del 1-ene.
+- **Tests:** `../.venv/bin/python manage.py test cuentas movimientos planificacion respaldos reportes -v 2` → **43 tests OK**.
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 

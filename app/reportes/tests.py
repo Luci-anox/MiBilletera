@@ -237,21 +237,61 @@ class CalendarioYEvolucionDiariaTests(ReportesBase):
             frecuencia="mensual", proximo_vencimiento=date(2027, 1, 20), activo=True,
         )
         # Hoy 15/01/2027 -> 17 días restantes. Disponible = 170000.
-        # Por decisión del 27-dic: todavía no se restan recurrentes en R-10.
+        # Pendientes = 30000, Disponible real = 140000, Libre por día = 140000 // 17 = 8235.
         with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 15)):
             d = self.fetch("/inicio/?mes=2027-01").json()
             d_otro = self.fetch("/inicio/?mes=2027-02").json()
         self.assertTrue(d["es_mes_actual"])
         self.assertEqual(d["dias_restantes"], 17)
-        self.assertEqual(d["pendientes_gasto_mes"], 0)
-        self.assertEqual(d["disponible_real"], 170000)
-        self.assertEqual(d["libre_por_dia"], 10000)
+        self.assertEqual(d["pendientes_gasto_mes"], 30000)
+        self.assertEqual(d["disponible_real"], 140000)
+        self.assertEqual(d["libre_por_dia"], 8235)
         self.assertFalse(d["libre_alerta"])
         self.assertEqual(len(d["proximos_pagos"]), 1)
         self.assertEqual(d["proximos_pagos"][0]["nombre"], "Arriendo")
-        # En otro mes no se muestra libre_por_dia
+        # En otro mes no aplica R-10 ni F-12
         self.assertFalse(d_otro["es_mes_actual"])
+        self.assertEqual(d_otro["pendientes_gasto_mes"], 0)
+        self.assertEqual(d_otro["disponible_real"], 170000)
         self.assertIsNone(d_otro["libre_por_dia"])
+
+    def test_r10_repeticiones_atrasados_y_solo_mes_actual(self):
+        from planificacion.models import Recurrente
+        # Semanal desde 2027-01-10 -> 10, 17, 24, 31 (4 * 5000 = 20000)
+        Recurrente.objects.create(
+            nombre="Almuerzo semanal", tipo="gasto", monto=5000,
+            cuenta=self.debito, categoria=self.almuerzo,
+            frecuencia="semanal", proximo_vencimiento=date(2027, 1, 10), activo=True,
+        )
+        # Quincenal (+15) desde 2027-01-01 -> 1, 16, 31 (3 * 10000 = 30000)
+        Recurrente.objects.create(
+            nombre="Pasajes quincenal", tipo="gasto", monto=10000,
+            cuenta=self.debito, categoria=self.transporte,
+            frecuencia="quincenal", proximo_vencimiento=date(2027, 1, 1), activo=True,
+        )
+        # Mensual atrasado desde 2026-12-20 -> dic 20 + ene 20 (2 * 15000 = 30000)
+        Recurrente.objects.create(
+            nombre="Internet", tipo="gasto", monto=15000,
+            cuenta=self.debito, categoria=self.almuerzo,
+            frecuencia="mensual", proximo_vencimiento=date(2026, 12, 20), activo=True,
+        )
+        # Ingreso recurrente e inactivo no deben descontarse
+        Recurrente.objects.create(
+            nombre="Beca", tipo="ingreso", monto=50000,
+            cuenta=self.debito, categoria=self.beca,
+            frecuencia="mensual", proximo_vencimiento=date(2027, 1, 5), activo=True,
+        )
+        Recurrente.objects.create(
+            nombre="Pausado", tipo="gasto", monto=99999,
+            cuenta=self.debito, categoria=self.almuerzo,
+            frecuencia="mensual", proximo_vencimiento=date(2027, 1, 5), activo=False,
+        )
+        with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 15)):
+            d = self.fetch("/inicio/?mes=2027-01").json()
+        # Total pendientes = 20000 + 30000 + 30000 = 80000; disponible_real = 170000 - 80000 = 90000
+        self.assertEqual(d["pendientes_gasto_mes"], 80000)
+        self.assertEqual(d["disponible_real"], 90000)
+        self.assertEqual(d["libre_por_dia"], 90000 // 17)
 
     def test_libre_por_dia_alerta_en_cero(self):
         self.mov(date(2027, 1, 5), "gasto", 200000, cuenta=self.debito, categoria=self.almuerzo)

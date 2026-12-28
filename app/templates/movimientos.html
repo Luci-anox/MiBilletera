@@ -39,8 +39,9 @@
  <div class="modal-body"><div id="eErr"></div><div class="row g-2">
   <div class="col-6"><label class="form-label small" for="eFecha">Fecha</label><input type="date" id="eFecha" class="form-control"></div>
   <div class="col-6"><label class="form-label small" for="eMonto">Monto</label><input type="number" min="1" step="1" id="eMonto" class="form-control"></div>
-  <div class="col-6"><label class="form-label small" for="eCat">Categoría</label><select id="eCat" class="form-select"></select></div>
-  <div class="col-6"><label class="form-label small" for="eCuenta">Cuenta</label><select id="eCuenta" class="form-select"></select></div>
+  <div class="col-6" id="eCatWrap"><label class="form-label small" for="eCat">Categoría</label><select id="eCat" class="form-select"></select></div>
+  <div class="col-6"><label class="form-label small" for="eCuenta" id="eCuentaLabel">Cuenta</label><select id="eCuenta" class="form-select"></select></div>
+  <div class="col-6 d-none" id="eDestWrap"><label class="form-label small" for="eDest">Cuenta destino</label><select id="eDest" class="form-select"></select></div>
   <div class="col-8"><label class="form-label small" for="eNota">Nota</label><input id="eNota" class="form-control" placeholder="Opcional"></div>
   <div class="col-4"><label class="form-label small" for="eNat">Naturaleza</label><select id="eNat" class="form-select"><option value="variable">Variable</option><option value="fijo">Fijo</option></select></div>
   <div class="col-12"><label class="form-label small" for="eTags">Etiquetas</label><input id="eTags" class="form-control" list="listaEtiquetas" placeholder="Opcional, separadas por comas"></div>
@@ -104,7 +105,7 @@ function sincronizarFiltrosUI(){
  $('fNat').value=f.naturaleza||'';
  $('fMin').value=f.min||'';
  $('fMax').value=f.max||'';
- $('fQ').value=f.q||'';
+ if(document.activeElement!==$('fQ'))$('fQ').value=f.q||'';
 }
 
 async function aplicarFiltros(extra){
@@ -181,13 +182,21 @@ $('filas').onclick=(ev)=>{
   const ctas=D.cuentas.filter(c=>!c.archivada||c.id===m.cuenta_id);
   $('eCuenta').innerHTML=ctas.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
   $('eCuenta').value=m.cuenta_id;
-  const esCat=m.tipo==='gasto'||m.tipo==='ingreso';
+  const esCat=m.tipo==='gasto'||m.tipo==='ingreso', esTransf=m.tipo==='transferencia';
+  $('eCuentaLabel').textContent=esTransf?'Cuenta origen':'Cuenta';
+  $('eCatWrap').classList.toggle('d-none',esTransf);
+  $('eDestWrap').classList.toggle('d-none',!esTransf);
   $('eCat').disabled=!esCat;$('eNat').disabled=!esCat;
+  if(esTransf){
+   const dests=D.cuentas.filter(c=>!c.archivada||c.id===m.destino_id);
+   $('eDest').innerHTML=dests.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
+   $('eDest').value=m.destino_id;
+  }
   if(esCat){
    const cats=D.categorias[m.tipo].filter(c=>!c.archivada||c.id===m.categoria_id);
    $('eCat').innerHTML='<option value="">Elegir…</option>'+cats.map(c=>new Option(c.archivada?`${c.nombre} (archivada)`:c.nombre,c.id).outerHTML).join('');
    $('eCat').value=m.categoria_id||'';
-  }else{
+  }else if(!esTransf){
    $('eCat').innerHTML=`<option>${esc(descM(m))}</option>`;
   }
   mE.show();
@@ -201,12 +210,15 @@ $('filas').onclick=(ev)=>{
 
 $('eGuardar').onclick=async()=>{
  if(!editMov)return;
- const f=$('eFecha').value, mv=$('eMonto').value.trim(), esCat=editMov.tipo==='gasto'||editMov.tipo==='ingreso';
+ const f=$('eFecha').value, mv=$('eMonto').value.trim();
+ const esCat=editMov.tipo==='gasto'||editMov.tipo==='ingreso', esTransf=editMov.tipo==='transferencia';
  if(!f||f>D.hoy)return errBox('eErr','La fecha no puede ser futura.');
  if(!/^[1-9]\d*$/.test(mv))return errBox('eErr','El monto debe ser un entero mayor a 0.');
  if(esCat&&!$('eCat').value)return errBox('eErr','La categoría es obligatoria.');
+ if(esTransf&&+$('eCuenta').value===+$('eDest').value)return errBox('eErr','Origen y destino deben ser distintos.');
  const payload={fecha:f,monto:+mv,cuenta:+$('eCuenta').value,nota:$('eNota').value,etiquetas:$('eTags').value,filtros:filtrosActuales()};
  if(esCat){payload.categoria=+$('eCat').value;payload.naturaleza=$('eNat').value;}
+ if(esTransf){payload.cuenta_destino=+$('eDest').value;}
  $('eGuardar').disabled=true;
  try{
   await enviar(`/movimientos/${editMov.id}/editar/`,payload);

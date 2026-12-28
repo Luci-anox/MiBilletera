@@ -405,7 +405,7 @@ def _serializar_movimientos(origen):
     if f["_tag_id"]:
         qs = qs.filter(etiquetas__id=f["_tag_id"]).distinct()
     if f["naturaleza"]:
-        qs = qs.filter(naturaleza=f["naturaleza"])
+        qs = qs.filter(naturaleza=f["naturaleza"], tipo__in=("ingreso", "gasto"))
     if f["_min"] is not None:
         qs = qs.filter(monto__gte=f["_min"])
     if f["_max"] is not None:
@@ -511,6 +511,14 @@ def movimiento_editar(request, pk):
             mov.monto = monto
             mov.cuenta = cuenta
             mov.nota = nota.strip()
+            if mov.tipo == "transferencia" and "cuenta_destino" in datos:
+                dest_id = datos.get("cuenta_destino")
+                if type(dest_id) is not int:
+                    raise ValidationError("Debes elegir una cuenta destino válida.")
+                destino = Cuenta.objects.get(pk=dest_id)
+                if destino.archivada and destino.pk != mov.cuenta_destino_id:
+                    raise ValidationError("No puedes mover este registro a una cuenta archivada.")
+                mov.cuenta_destino = destino
             if mov.tipo in ("ingreso", "gasto"):
                 cat_id = datos.get("categoria")
                 if type(cat_id) is not int:

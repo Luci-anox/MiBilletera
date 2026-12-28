@@ -130,3 +130,106 @@ class EtiquetasYFiltrosTests(TestCase):
         self.assertEqual(len(j["movimientos"]), 1)
         self.assertEqual(j["movimientos"][0]["monto"], 13000)
         self.assertEqual(sorted(t["nombre"] for t in j["movimientos"][0]["etiquetas"]), ["fiesta", "regalo"])
+
+    def test_filtro_naturaleza_solo_ingresos_y_gastos(self):
+        Movimiento.objects.create(
+            fecha=date(2026, 12, 2), tipo="gasto", monto=5000,
+            cuenta=self.debito, categoria=self.almuerzo, naturaleza="variable",
+        )
+        Movimiento.objects.create(
+            fecha=date(2026, 12, 3), tipo="ingreso", monto=30000,
+            cuenta=self.debito, categoria=self.beca, naturaleza="fijo",
+        )
+        Movimiento.objects.create(
+            fecha=date(2026, 12, 4), tipo="transferencia", monto=10000,
+            cuenta=self.debito, cuenta_destino=self.ahorro, naturaleza="variable",
+        )
+        Movimiento.objects.create(
+            fecha=date(2026, 12, 5), tipo="ajuste", monto=500,
+            cuenta=self.debito, resta=True, naturaleza="variable",
+        )
+        d_var = self.client.get(
+            "/movimientos/?desde=2026-12-01&hasta=2026-12-31&naturaleza=variable",
+            HTTP_X_REQUESTED_WITH="fetch",
+        ).json()
+        self.assertEqual([m["tipo"] for m in d_var["movimientos"]], ["gasto"])
+
+        d_fijo = self.client.get(
+            "/movimientos/?desde=2026-12-01&hasta=2026-12-31&naturaleza=fijo",
+            HTTP_X_REQUESTED_WITH="fetch",
+        ).json()
+        self.assertEqual([m["tipo"] for m in d_fijo["movimientos"]], ["ingreso"])
+
+    def test_editar_transferencia_cuenta_destino(self):
+        archivada = Cuenta.objects.create(
+            nombre="Archivada", tipo="ahorro", saldo_inicial=0,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=False, archivada=True,
+        )
+        mov = Movimiento.objects.create(
+            fecha=date(2026, 12, 5), tipo="transferencia", monto=20000,
+            cuenta=self.debito, cuenta_destino=self.ahorro, nota="t1",
+        )
+        # Origen y destino iguales debe fallar
+        bad_same = self.post_json(f"/movimientos/{mov.id}/editar/", {
+            "fecha": "2026-12-05", "monto": 20000,
+            "cuenta": self.debito.id, "cuenta_destino": self.debito.id, "nota": "t1",
+        })
+        self.assertEqual(bad_same.status_code, 400)
+
+        # Mover destino a otra cuenta archivada debe fallar
+        bad_arch = self.post_json(f"/movimientos/{mov.id}/editar/", {
+            "fecha": "2026-12-05", "monto": 20000,
+            "cuenta": self.debito.id, "cuenta_destino": archivada.id, "nota": "t1",
+        })
+        self.assertEqual(bad_arch.status_code, 400)
+
+        # Cambiar destino a otra cuenta activa funciona y actualiza saldos
+        ok = self.post_json(f"/movimientos/{mov.id}/editar/", {
+            "fecha": "2026-12-05", "monto": 20000,
+            "cuenta": self.debito.id, "cuenta_destino": self.efectivo.id, "nota": "t2",
+        })
+        self.assertEqual(ok.status_code, 200)
+        mov.refresh_from_db()
+        self.assertEqual(mov.cuenta_destino_id, self.efectivo.id)
+        self.assertEqual(self.efectivo.saldo(), 40000)
+        self.assertEqual(self.ahorro.saldo(), 80000)
+
+        # Si el destino actual se archiva después, se puede editar conservándolo
+        self.efectivo.archivada = True
+        self.efectivo.save()
+        ok_keep = self.post_json(f"/movimientos/{mov.id}/editar/", {
+            "fecha": "2026-12-05", "monto": 20000,
+            "cuenta": self.debito.id, "cuenta_destino": self.efectivo.id, "nota": "t3",
+        })
+        self.assertEqual(ok_keep.status_code, 200)
+
+    def test_bloqueo_fecha_anterior_saldo_inicial(self):
+        nueva = Cuenta.objects.create(
+            nombre="Nueva", tipo="ahorro", saldo_inicial=50000,
+            fecha_saldo_inicial=date(2026, 12, 10), es_disponible=False,
+        )
+        # Gasto anterior a fecha_saldo_inicial de la cuenta
+        r1 = self.post_json("/registro/", {
+            "fecha": "2026-12-09",
+            "lineas": [{"tipo": "gasto", "monto": 1000, "categoria": self.almuerzo.id, "cuenta": nueva.id}],
+        })
+        self.assertEqual(r1.status_code, 400)
+        # Transferencia con destino cuya fecha_saldo_inicial es posterior a la fecha
+        r2 = self.post_json("/cuentas/transferir/", {
+            "fecha": "2026-12-09", "monto": 5000,
+            "origen": self.debito.id, "destino": nueva.id,
+        })
+        self.assertEqual(r2.status_code, 400)
+        # En la misma fecha del saldo inicial sí se permite
+        r3 = self.post_json("/cuentas/transferir/", {
+            "fecha": "2026-12-10", "monto": 5000,
+            "origen": self.debito.id, "destino": nueva.id,
+        })
+        self.assertEqual(r3.status_code, 200)
+        mov = Movimiento.objects.get()
+        # Editar retrocediendo la fecha antes del saldo inicial del destino debe fallar
+        r4 = self.post_json(f"/movimientos/{mov.id}/editar/", {
+            "fecha": "2026-12-09", "monto": 5000,
+            "cuenta": self.debito.id, "cuenta_destino": nueva.id, "nota": "",
+        })
+        self.assertEqual(r4.status_code, 400)

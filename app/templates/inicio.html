@@ -19,13 +19,14 @@
   <div class="col-6 col-lg-3"><div class="card kpi acc acc-expense h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Gastos del mes</small><div class="v t-gasto" id="gas"></div><small id="bal"></small></div><span class="ico lg expense" data-ico="down"></span></div></div></div>
  </div>
  <div class="row g-3 mb-3">
-  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Gastos por categoría</span></div><div class="card-body">
+  <div class="col-lg-5"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Gastos por categoría</span></div><div class="card-body">
    <div class="row align-items-center" id="donaWrap"><div class="col-6"><canvas id="dona"></canvas></div><div class="col-6 small" id="leyenda"></div></div>
    <p class="text-secondary text-center my-4 d-none" id="donaVacio">Sin gastos registrados en este mes.</p>
   </div></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="card"></span><span class="panel-title">Próximos pagos</span><a class="ms-auto small" href="/planificado/">Ver planificado</a></div><div class="card-body">
-   <ul class="list-unstyled mb-0" id="prox"></ul>
+  <div class="col-lg-7"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="card"></span><span class="panel-title">Próximos pagos</span><a class="ms-auto small" href="/planificado/">Ver planificado</a></div><div class="card-body">
+   <ul class="list-unstyled mb-2" id="prox"></ul>
    <p class="text-secondary text-center my-4 d-none" id="proxVacio">No hay pagos planificados pendientes este mes.</p>
+   <small class="text-secondary" id="proxNota"></small>
   </div></div></div>
  </div>
  <div class="card"><div class="panel-head"><span class="ico" data-ico="clock"></span><span class="panel-title">Últimos movimientos</span></div><div class="card-body">
@@ -33,6 +34,13 @@
   <p class="text-secondary text-center my-4 d-none" id="ultVacio">No hay movimientos registrados en este mes.</p>
  </div></div>
 </main>
+<div class="modal fade" id="mC" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5">Confirmar pago</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="cErr"></div><p class="mb-2 fw-medium" id="cT"></p><div class="row g-2">
+  <div class="col-6"><label class="form-label small" for="cM">Monto</label><input type="number" min="1" step="1" id="cM" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="cF">Fecha</label><input type="date" id="cF" class="form-control"></div>
+  <div class="col-12"><label class="form-label small" for="cN">Nota</label><input id="cN" class="form-control" placeholder="Opcional"></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="cOk">Confirmar</button></div></div></div></div>
 <script src="/static/bootstrap/bootstrap.bundle.min.js"></script><script src="/static/chartjs/chart.umd.min.js"></script>
 {{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
 <script>
@@ -41,16 +49,20 @@ let D=JSON.parse(document.getElementById('datos').textContent);
 const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const errBox=(id,t)=>$(id).innerHTML=t?`<div class="alert alert-danger py-2">${esc(t)}</div>`:'';
+const csrf=()=>document.cookie.match(/csrftoken=([^;]+)/)[1];
 const descM=(m)=>m.tipo==='transferencia'?'Transferencia':m.tipo==='ajuste'?'Ajuste de saldo':m.categoria;
 const valM=(m)=>m.tipo==='gasto'||(m.tipo==='ajuste'&&m.resta)?-m.monto:m.monto;
-let donaChart=null;
+let donaChart=null, curPago=null;
+const mC=new bootstrap.Modal($('mC'));
 
-async function cargarMes(mes){
+async function cargarMes(mes, conservarAviso){
  const res=await fetch(`/inicio/?mes=${encodeURIComponent(mes)}`,{headers:{'X-Requested-With':'fetch'}});
  if(!res.ok)return aviso('No se pudo cargar el mes.','danger');
  D=await res.json();
  history.replaceState(null,'',`/?mes=${encodeURIComponent(D.mes)}`);
- aviso('','');pintar();
+ if(!conservarAviso)aviso('','');
+ pintar();
 }
 
 function pintar(){
@@ -95,8 +107,9 @@ function pintar(){
  $('prox').innerHTML=prox.slice(0,5).map(p=>{
   const sig=p.tipo==='gasto'?peso(-p.monto):peso(p.monto,true);
   const sub=p.atrasado?`<small class="text-danger fw-medium">Atrasado · ${fmtFecha(p.proximo_vencimiento)}</small>`:`<small class="text-secondary">Vence ${fmtFecha(p.proximo_vencimiento)} · ${esc(p.cuenta)}</small>`;
-  return `<li class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><span>${esc(p.nombre)}<br>${sub}</span><b class="text-nowrap t-${p.tipo}">${sig}</b></li>`;
+  return `<li class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-bottom"><span>${esc(p.nombre)}<br>${sub}</span><span class="text-nowrap"><b class="me-2 t-${p.tipo}">${sig}</b><button class="btn btn-sm btn-outline-success" data-pc="${p.id}">Confirmar</button> <button class="btn btn-sm btn-outline-secondary" data-po="${p.id}">Omitir</button></span></li>`;
  }).join('')+(prox.length>5?`<li class="text-secondary small pt-2">y ${prox.length-5} más en Planificado</li>`:'');
+ $('proxNota').textContent=(D.es_mes_actual&&D.pendientes_gasto_mes>0)?`Gastos pendientes del mes: ${peso(D.pendientes_gasto_mes)}`:'';
 
  const ult=D.ultimos;
  $('ultVacio').classList.toggle('d-none',ult.length>0);
@@ -108,6 +121,47 @@ function pintar(){
   return `<tr><td class="text-nowrap">${fmtFecha(m.fecha)}</td><td>${dot}${esc(descM(m))}${nota}</td><td>${cta}</td><td class="num fw-semibold t-${m.tipo}">${sig}</td></tr>`;
  }).join('');
 }
+
+$('prox').addEventListener('click',async(e)=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.pc){
+  const p=(D.proximos_pagos||[]).find(x=>x.id===+b.dataset.pc);if(!p)return;
+  curPago=p;errBox('cErr','');
+  $('cM').value=p.monto;
+  $('cF').max=D.hoy;
+  $('cF').value=p.proximo_vencimiento>D.hoy?D.hoy:p.proximo_vencimiento;
+  $('cN').value=p.nombre;
+  $('cT').textContent=`${p.nombre} · ${p.categoria}`;
+  mC.show();
+ }else if(b.dataset.po){
+  b.disabled=true;
+  try{
+   const res=await fetch(`/planificado/${b.dataset.po}/omitir/`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:'{}'});
+   const j=await res.json();
+   if(!res.ok)throw new Error(j.error||'No se pudo omitir.');
+   aviso(`«${j.nombre}» omitido; próximo vencimiento ${fmtFecha(j.proximo_nuevo)}.`,'info');
+   await cargarMes(D.mes,true);
+  }catch(err){aviso(err.message,'danger');}
+  finally{b.disabled=false;}
+ }
+});
+
+$('cOk').onclick=async()=>{
+ if(!curPago)return;
+ const mv=$('cM').value.trim(), f=$('cF').value;
+ if(!/^[1-9]\d*$/.test(mv))return errBox('cErr','El monto debe ser un entero mayor a 0.');
+ if(!f||f>D.hoy)return errBox('cErr','La fecha no puede ser futura.');
+ $('cOk').disabled=true;
+ try{
+  const res=await fetch(`/planificado/${curPago.id}/confirmar/`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({monto:+mv,fecha:f,nota:$('cN').value})});
+  const j=await res.json();
+  if(!res.ok)throw new Error(j.error||'No se pudo confirmar.');
+  mC.hide();
+  aviso(`Se registró «${j.nombre}» por ${peso(j.monto_confirmado)} el ${fmtFecha(j.fecha_confirmada)}.`,'success');
+  await cargarMes(D.mes,true);
+ }catch(err){errBox('cErr',err.message);}
+ finally{$('cOk').disabled=false;}
+};
 
 $('mAnt').onclick=()=>cargarMes(D.mes_ant);
 $('mSig').onclick=()=>cargarMes(D.mes_sig);

@@ -47,11 +47,19 @@ class Movimiento(models.Model):
     def clean(self):
         if self.fecha and self.fecha > timezone.localdate():
             raise ValidationError("La fecha no puede ser futura.")
+        if self.fecha and self.cuenta_id and self.fecha < self.cuenta.fecha_saldo_inicial:
+            raise ValidationError(
+                f"La fecha no puede ser anterior al saldo inicial de {self.cuenta.nombre} ({self.cuenta.fecha_saldo_inicial:%d/%m/%Y})."
+            )
         if self.tipo in ("ingreso", "gasto"):
             if not self.categoria or self.categoria.tipo != self.tipo:
                 raise ValidationError("Falta una categoría del tipo correcto.")
         if self.tipo == "transferencia":
             if not self.cuenta_destino_id or self.cuenta_destino_id == self.cuenta_id:
                 raise ValidationError("Origen y destino deben ser distintos.")
+            if self.fecha and self.fecha < self.cuenta_destino.fecha_saldo_inicial:
+                raise ValidationError(
+                    f"La fecha no puede ser anterior al saldo inicial de {self.cuenta_destino.nombre} ({self.cuenta_destino.fecha_saldo_inicial:%d/%m/%Y})."
+                )
             if self._state.adding and self.cuenta_id and (self.cuenta.archivada or self.cuenta_destino.archivada):
                 raise ValidationError("Origen y destino deben ser cuentas activas.")

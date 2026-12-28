@@ -154,3 +154,26 @@ class PlanificacionTests(TestCase):
         for esperado in (date(2025, 2, 28), date(2026, 2, 28), date(2027, 2, 28), date(2028, 2, 29)):
             r_a.avanzar()
             self.assertEqual(r_a.proximo_vencimiento, esperado)
+
+    def test_confirmar_rechaza_cuenta_o_categoria_archivada(self):
+        rec_cta = Recurrente.objects.create(
+            nombre="Cta arch", tipo="gasto", monto=10000,
+            cuenta=self.debito, categoria=self.arriendo,
+            frecuencia="mensual", proximo_vencimiento=date(2026, 12, 10), activo=True,
+        )
+        Cuenta.objects.filter(pk=self.debito.pk).update(archivada=True)
+        with patch("planificacion.views.timezone.localdate", return_value=date(2026, 12, 15)):
+            r1 = self.post_json(f"/planificado/{rec_cta.id}/confirmar/", {
+                "monto": 10000, "fecha": "2026-12-10", "nota": "x",
+            })
+        self.assertEqual(r1.status_code, 400)
+        self.assertEqual(Movimiento.objects.count(), 0)
+
+        Cuenta.objects.filter(pk=self.debito.pk).update(archivada=False)
+        Categoria.objects.filter(pk=self.arriendo.pk).update(archivada=True)
+        with patch("planificacion.views.timezone.localdate", return_value=date(2026, 12, 15)):
+            r2 = self.post_json(f"/planificado/{rec_cta.id}/confirmar/", {
+                "monto": 10000, "fecha": "2026-12-10", "nota": "x",
+            })
+        self.assertEqual(r2.status_code, 400)
+        self.assertEqual(Movimiento.objects.count(), 0)

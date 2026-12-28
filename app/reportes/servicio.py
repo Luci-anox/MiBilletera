@@ -147,7 +147,32 @@ def datos_inicio(anio, mes):
     ]
 
     es_mes_actual = (anio == hoy.year and mes == hoy.month)
-    pendientes_gasto_mes = 0  # Decisión del dueño (27-dic): todavía no se descuentan recurrentes en R-10
+    fin_mes_actual = date(hoy.year, hoy.month, calendar.monthrange(hoy.year, hoy.month)[1])
+    prox_qs = (
+        Recurrente.objects
+        .filter(activo=True, proximo_vencimiento__lte=fin_mes_actual)
+        .select_related("cuenta", "categoria")
+        .order_by("proximo_vencimiento", "nombre", "id")
+    )
+    proximos_pagos = []
+    pendientes_gasto_mes = 0
+    for r in prox_qs:
+        proximos_pagos.append({
+            "id": r.id,
+            "nombre": r.nombre,
+            "tipo": r.tipo,
+            "monto": r.monto,
+            "cuenta": r.cuenta.nombre,
+            "categoria": r.categoria.nombre,
+            "proximo_vencimiento": r.proximo_vencimiento.isoformat(),
+            "atrasado": r.proximo_vencimiento < hoy,
+        })
+        if es_mes_actual and r.tipo == "gasto":
+            fecha_occ = r.proximo_vencimiento
+            while fecha_occ <= fin_mes_actual:
+                pendientes_gasto_mes += r.monto
+                fecha_occ = r.calcular_siguiente_fecha(desde=fecha_occ)
+
     disponible_real = disponible - pendientes_gasto_mes
     if es_mes_actual:
         dias_restantes = ultimo_dia - hoy.day + 1
@@ -157,26 +182,6 @@ def datos_inicio(anio, mes):
         dias_restantes = None
         libre_por_dia = None
         libre_alerta = False
-
-    fin_mes_actual = date(hoy.year, hoy.month, calendar.monthrange(hoy.year, hoy.month)[1])
-    prox_qs = (
-        Recurrente.objects
-        .filter(activo=True, proximo_vencimiento__lte=fin_mes_actual)
-        .select_related("cuenta")
-        .order_by("proximo_vencimiento", "nombre", "id")
-    )
-    proximos_pagos = [
-        {
-            "id": r.id,
-            "nombre": r.nombre,
-            "tipo": r.tipo,
-            "monto": r.monto,
-            "cuenta": r.cuenta.nombre,
-            "proximo_vencimiento": r.proximo_vencimiento.isoformat(),
-            "atrasado": r.proximo_vencimiento < hoy,
-        }
-        for r in prox_qs
-    ]
 
     mes_ant = f"{anio - 1}-12" if mes == 1 else f"{anio}-{mes - 1:02d}"
     mes_sig = f"{anio + 1}-01" if mes == 12 else f"{anio}-{mes + 1:02d}"

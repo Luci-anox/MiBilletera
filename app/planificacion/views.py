@@ -191,9 +191,13 @@ def recurrente_confirmar(request, pk):
         return JsonResponse({"error": "Datos no válidos."}, status=400)
     try:
         with transaction.atomic():
-            rec = get_object_or_404(Recurrente, pk=pk)
+            rec = get_object_or_404(Recurrente.objects.select_related("cuenta", "categoria"), pk=pk)
             if not rec.activo:
                 raise ValidationError("No se puede confirmar un recurrente inactivo.")
+            if rec.cuenta.archivada:
+                raise ValidationError("La cuenta del recurrente está archivada.")
+            if rec.categoria.archivada:
+                raise ValidationError("La categoría del recurrente está archivada.")
             monto = datos.get("monto")
             if type(monto) is not int or monto <= 0:
                 raise ValidationError("El monto debe ser un entero mayor a 0.")
