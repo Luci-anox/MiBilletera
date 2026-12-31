@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Versión** | **2.2** |
-| **Última actualización** | 28 de diciembre de 2026 |
-| **Fase actual** | **Bloque 4 (Extras) completado y probado** → siguiente: Pruebas y puesta en marcha (30–31 dic) |
-| **Fecha objetivo de uso real** | **1 de enero de 2027** |
+| **Versión** | **2.3** |
+| **Última actualización** | 31 de diciembre de 2026 |
+| **Fase actual** | **Bloque 4 (Extras) completado y probado** → siguiente: Pruebas y puesta en marcha (sin fecha límite) |
+| **Inicio de uso real** | **Sin fecha límite:** cuando todo lo del alcance funcione (criterios en la sección 15) |
 | **Idioma de trabajo** | Español |
 
 > Este documento es la **fuente única de verdad** del proyecto. Está escrito para que cualquier persona, chat o modelo de IA entienda qué es la app, cómo la quiere su dueño y qué está decidido, **sin explicaciones adicionales**.
@@ -41,7 +41,7 @@
 12. [Arquitectura técnica](#12-arquitectura-técnica)
 13. [Respaldos](#13-respaldos)
 14. [Pendientes y funciones descartadas](#14-pendientes-y-funciones-descartadas)
-15. [Plan hasta el 1 de enero y pruebas](#15-plan-hasta-el-1-de-enero-y-pruebas)
+15. [Plan de trabajo y pruebas](#15-plan-de-trabajo-y-pruebas)
 16. [Cómo trabajar este proyecto en varios chats](#16-cómo-trabajar-este-proyecto-en-varios-chats)
 17. [Estado actual y bitácora](#17-estado-actual-y-bitácora)
 
@@ -77,7 +77,7 @@ Una **aplicación web de uso personal que corre localmente en el PC de su dueño
 | Rol de la app | **Solo llevar un registro** y analizarlo; no es banco, no conecta con bancos ni mueve dinero real |
 | Habilidades técnicas | Python, HTML, CSS, JavaScript, Java, SQL y Django |
 | Preferencia de CSS | **Bootstrap** |
-| Inicio de uso real | **1 de enero de 2027**, con base de datos limpia |
+| Inicio de uso real | **Cuando todo funcione** (sin fecha límite), con base de datos limpia |
 
 ### 1.4 Dentro y fuera del alcance
 
@@ -116,7 +116,7 @@ El dueño compartió cuatro apps como inspiración. De cada una se toma lo útil
 
 ## 3. Análisis del Excel actual (2026)
 
-El archivo `Gastos_2026.xlsm` fue analizado. **No se migrará** a la app (la app arranca en blanco el 1-ene-2027), pero sus defectos explican varias decisiones de diseño.
+El archivo `Gastos_2026.xlsm` fue analizado. **No se migrará** a la app (la app arranca en blanco), pero sus defectos explican varias decisiones de diseño.
 
 ### 3.1 Cómo es
 
@@ -186,9 +186,11 @@ El archivo `Gastos_2026.xlsm` fue analizado. **No se migrará** a la app (la app
 | Metas | Por **aportes individuales** (una cuenta de ahorro puede financiar varias metas) | ✅ |
 | Categorías | Versión completa con edición; la lista inicial (8.5) sirve para el prototipo y puede reorganizarse después | ✅ |
 | Libre por día (F-12) | = disponible real ÷ días restantes del mes | ✅ |
-| Plazo | Todo lo aprobado, listo el **1-ene-2027** | ✅ |
-| Contingencia | Si algo no llega, seguir con el Excel o notas y cargar esos días a mano | ✅ |
-| Funciones pospuestas (F-09, R-11, R-13, R-14, R-17) | Ver sección 14: se aplica la recomendación por defecto | ⏳ |
+| Plazo | **Sin fecha límite.** El proyecto termina cuando todo el alcance funciona; se prefiere calidad antes que rapidez | ✅ |
+| Funciones dejadas para después | No cuentan como avance ni como requisito para terminar: pasan a **funciones futuras** (14.3) | ✅ |
+| Mientras la app no esté lista | Seguir con el Excel o notas | ✅ |
+| Cargar en la app los días anteriores al inicio real | Recomendación por defecto: no; partir con los saldos del día de inicio | ⏳ |
+| Funciones pospuestas (F-09, R-13, R-14) | Funciones futuras, ver 14.3 | ✅ |
 
 ---
 
@@ -198,7 +200,7 @@ El archivo `Gastos_2026.xlsm` fue analizado. **No se migrará** a la app (la app
 |---|---|
 | **Cuenta** | Lugar donde está el dinero: efectivo, débito, ahorro, crédito |
 | **Movimiento** | Un registro: ingreso, gasto, transferencia o ajuste |
-| **Saldo inicial** | Dinero que una cuenta tenía el 1-ene-2027. No es ingreso |
+| **Saldo inicial** | Dinero que una cuenta tenía el día de inicio de uso real. No es ingreso |
 | **Dinero disponible** | Suma de efectivo + débito (cuentas marcadas "disponibles") |
 | **Total / patrimonio** | Suma de **todas** las cuentas, incluido ahorro y crédito (negativo) |
 | **Pago planificado** | Movimiento recurrente aún no confirmado |
@@ -215,7 +217,7 @@ El archivo `Gastos_2026.xlsm` fue analizado. **No se migrará** a la app (la app
 
 ## 6. Alcance: funciones aprobadas
 
-> **Bloque** = orden de construcción (sección 15). Si hay atraso, lo último del orden se mueve a enero.
+> **Bloque** = orden de construcción (sección 15). No hay fechas límite por bloque.
 
 ### 6.1 Núcleo
 
@@ -640,17 +642,15 @@ gastos/
 
 ## 14. Pendientes y funciones descartadas
 
-### 14.1 Pendientes (el dueño las dejó "pospuestas")
+### 14.1 Antiguos pendientes (resueltos el 31-dic)
 
 | ID | Función | Recomendación por defecto | Motivo |
 |---|---|---|---|
-| F-09 | Presupuesto por categoría | ❌ Fuera por ahora | F-12 funciona sin ella; se puede agregar después sin tocar datos |
-| R-11 | Alertas internas | 🟡 Solo tarjeta "Próximos pagos" en el inicio | Sale casi gratis con F-13 y R-10 |
-| R-13 | Cierre de mes | ❌ Fuera hasta febrero | No hay mes que cerrar antes del 1-feb |
-| R-14 | Atajos de teclado | ❌ Fuera | El dueño no los quiere por ahora |
-| R-17 | Respaldo automático | ✅ Versión simple | Compensa que no hay papelera ni deshacer |
-
-> Si el dueño no indica lo contrario, se aplican estas recomendaciones.
+| F-09 | Presupuesto por categoría | Función futura (14.3) | F-12 funciona sin ella |
+| R-11 | Alertas internas | ✅ En alcance: versión simple (tarjeta "Próximos pagos") | Sale de F-13 y R-10 |
+| R-13 | Cierre de mes | Función futura (14.3) | No es necesaria para empezar |
+| R-14 | Atajos de teclado | Función futura (14.3) | El dueño no los quiere por ahora |
+| R-17 | Respaldo automático | ✅ En alcance: versión simple | Compensa que no hay papelera ni deshacer |
 
 ### 14.2 Descartadas (no proponer de nuevo salvo que el dueño lo pida)
 
@@ -668,9 +668,21 @@ gastos/
 
 ---
 
-## 15. Plan hasta el 1 de enero y pruebas
+### 14.3 Funciones futuras
 
-> ⚠️ El alcance es grande para 22 días. El plan está ordenado para que el núcleo funcione primero.
+No forman parte del proyecto actual: **no cuentan como avance ni como requisito para darlo por terminado**.
+
+- F-09 · Presupuesto por categoría.
+- R-13 · Cierre de mes.
+- R-14 · Atajos de teclado.
+- Editar y borrar desde el calendario (desde Movimientos ya se puede).
+- Panel de administración de Django.
+
+---
+
+## 15. Plan de trabajo y pruebas
+
+> Sin fecha límite (desde el 31-dic-2026). Las fechas de los bloques 0 a 4 son el plan original y quedan como historial.
 
 | Fechas | Bloque | Qué se hace | Resultado |
 |---|---|---|---|
@@ -679,12 +691,12 @@ gastos/
 | 20–23 dic | **2. Reportes base** | Inicio, resumen anual, gráficos | Reemplaza al Excel |
 | 24–27 dic | **3. Análisis y planificación** | Filtros, calendario, semanas, etiquetas, recurrentes, fijo/variable, disponible real, libre por día, evolución | Funciones de comodidad |
 | 28–29 dic | **4. Extras** | Metas, día sin gastos y avisos, suscripciones, 50/30/20, proyección | Todo el alcance |
-| 30 dic | **Pruebas** | Datos ficticios en una base separada; correcciones | Cálculos verificados |
-| 31 dic | **Puesta en marcha** | Base limpia, saldos iniciales, primer respaldo, acceso directo | App lista |
+| Sin fecha | **Pruebas** | Datos ficticios en una base separada; correcciones | Cálculos verificados |
+| Cuando pasen los criterios | **Puesta en marcha** | Base limpia, saldos iniciales, primer respaldo, acceso directo | App lista |
 
-**Orden de recorte si hay atraso:** F-20 → F-14 → R-09 → N-03 → R-05.
+**Sin recortes por plazo:** todo lo aprobado en la sección 6 debe funcionar.
 
-**Pendiente del dueño antes del 31-dic:** saldo de cada cuenta (efectivo, débito, ahorro) al 1 de enero.
+**Pendiente del dueño antes de la puesta en marcha:** saldo de cada cuenta (efectivo, débito, ahorro) del día de inicio.
 
 ### Casos de prueba mínimos
 
@@ -695,7 +707,7 @@ gastos/
 5. **Recurrente:** confirmar y omitir un pago planificado; verificar que avanza el próximo vencimiento.
 6. **Respaldo:** crear y restaurar; los datos coinciden.
 
-### Criterios de "lista para el 1 de enero"
+### Criterios de "proyecto terminado"
 
 - [ ] Registro un día completo (varios movimientos) en menos de 1 minuto
 - [ ] Los saldos de efectivo, débito y ahorro coinciden con la realidad
@@ -707,6 +719,7 @@ gastos/
 - [ ] El respaldo manual funciona y sé restaurarlo
 - [ ] Abre con el acceso directo y funciona sin internet
 - [ ] Recurrentes, calendario, filtros y metas funcionan
+- [ ] Todas las funciones aprobadas de la sección 6 funcionan y las probé yo
 
 ---
 
@@ -722,7 +735,7 @@ gastos/
 | Reportes base | Bloque 2 |
 | Análisis y planificación | Bloque 3 |
 | Extras | Bloque 4 |
-| Pruebas y puesta en marcha | Pruebas + 31 de diciembre |
+| Pruebas y puesta en marcha | Pruebas + puesta en marcha |
 
 ### Al empezar un chat nuevo
 
@@ -778,6 +791,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 2.0 | 27-dic-2026 | Bloque 3 completado y probado: etiquetas (F-07), filtros (F-17/R-08), calendario y semanas (F-16/F-18), app `planificacion` (F-13), evolución diaria en `/anual/` (F-21), Libre por día (F-12) y Próximos pagos en Inicio (17.11) |
 | 2.1 | 28-dic-2026 | Correcciones de revisión del Bloque 3: R-10/F-12 descontando recurrentes activos (incluidos atrasados y repeticiones semanales/quincenales), rechazo de archivados al confirmar, `fQ` sin sobrescritura con foco, filtro naturaleza solo ingresos/gastos, edición de cuenta destino en transferencias, verificación offline y 42 tests OK (17.12) |
 | 2.2 | 28-dic-2026 | Bloque 4 completado y probado: Metas (R-05/RN-14), Día sin gastos (N-02/RN-12), Días sin registrar (N-03), Suscripciones (R-09), 50/30/20 (F-14) y Proyección de fin de mes (F-20); las 11 pantallas activas y 49 tests OK (17.13) |
+| 2.3 | 31-dic-2026 | Se elimina la fecha límite; el proyecto termina cuando todo el alcance funcione; nueva sección 14.3 de funciones futuras |
 
 ### 17.3 Registro de decisiones
 
@@ -814,13 +828,14 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 28-dic-2026 | R-10/F-12 (reemplaza la del 27-dic): sí se descuentan los gastos recurrentes activos hasta fin del mes actual (incluidos atrasados y todas las repeticiones semanales/quincenales). Solo aplica al mes actual |
 | 28-dic-2026 | Al filtrar por naturaleza (R-08) solo se incluyen ingresos y gastos; al editar una transferencia se permite cambiar la cuenta destino (distinta del origen y sin mover a cuentas archivadas) |
 | 28-dic-2026 | Aprobados: bloquear movimientos anteriores a `fecha_saldo_inicial` (incluida cuenta destino) y confirmar/omitir pagos planificados desde Inicio (flujo 10.2). Admin de Django pospuesto para después del 1-ene |
+| 31-dic-2026 | **Sin fecha límite** (reemplaza el plazo del 1-ene-2027 y el orden de recorte). Lo que se deja para después es función futura y no cuenta para terminar el proyecto |
 
 ### 17.8 Notas del cierre del Bloque 1 (25-dic)
 
 - **En la app real funcionan:** Registrar día, Movimientos, Cuentas, Categorías y Respaldos. Las demás pantallas aparecen desactivadas en el navbar (`HECHAS` en `static/js/app.js`) y `/` redirige a `/registro/`.
 - **Entorno:** `.venv` está un nivel **sobre** `app/`; `iniciar_app.sh` usa `$DIR/../.venv/bin/python`.
 - **Problemas resueltos:** los comandos propios van en `management/commands/` (en plural); si el puerto 8000 está ocupado, `fuser -k 8000/tcp`.
-- **Antes del uso real (31-dic):** empezar con una base limpia y borrar los respaldos de prueba de `GastosRespaldos`.
+- **Antes del uso real:** empezar con una base limpia y borrar los respaldos de prueba de `GastosRespaldos`.
 - ✅ **Verificado:** crear y restaurar un respaldo funciona (caso de prueba 6).
 - **Aviso de calendario (no es decisión):** según el plan, los bloques 2 y 3 debían avanzar entre el 20 y el 27-dic. Quedan 7 días hasta el 1-ene; el orden de recorte de la sección 15 sigue vigente.
 
@@ -829,8 +844,8 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 - **Tests:** `cuentas/tests.py` y `respaldos/tests.py`. Cubren los ejemplos A (solo disponible y total), B y C, los casos 3, 4 y 6 de la sección 15 y las reglas de la sección 8 ya implementadas. Resultado: OK.
 - **Ejecutar (desde `app/`):** `../.venv/bin/python manage.py test cuentas respaldos -v 2`.
 - **Reglas sin test todavía:** RN-07, RN-12 y RN-14 (dependen de los bloques 3 y 4). Libre por día (ejemplo A) se prueba cuando exista.
-- **Puesta en marcha (31-dic):** con la app cerrada, apartar la base de pruebas, ejecutar `migrate` y `cargar_inicial`, cargar los saldos iniciales en la interfaz y **después** fijar la fecha 01/01/2027 (la interfaz rechaza fechas futuras):
-  `../.venv/bin/python manage.py shell -c "from cuentas.models import Cuenta; Cuenta.objects.update(fecha_saldo_inicial='2027-01-01')"`
+- **Puesta en marcha:** con la app cerrada, apartar la base de pruebas, ejecutar `migrate` y `cargar_inicial`, cargar los saldos iniciales en la interfaz y **después** fijar la fecha del día de inicio (reemplazar `AAAA-MM-DD`):
+  `../.venv/bin/python manage.py shell -c "from cuentas.models import Cuenta; Cuenta.objects.update(fecha_saldo_inicial='AAAA-MM-DD')"`
 
 ### 17.10 Notas del Bloque 2 (27-dic)
 
@@ -881,7 +896,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
   - **Suscripciones (`R-09`):** panel en `/planificado/` con costo mensual y anual equivalente (solo gastos recurrentes activos con `es_suscripcion=True`).
   - **50/30/20 (`F-14`) y proyección de fin de mes (`F-20`):** pantalla `/reparto/` con navegación mensual; F-20 usa `Movimiento.naturaleza == "variable"`, días transcurridos `hoy.day`, días restantes incluyendo hoy y todas las ocurrencias de recurrentes activos hasta fin del mes actual.
 - **Tests:** `../.venv/bin/python manage.py test cuentas movimientos planificacion respaldos reportes -v 2` → **49 tests OK**. (Quedan cubiertas todas las reglas RN-01 a RN-15, incluidas RN-07, RN-12 y RN-14.)
-- **Siguiente paso:** pruebas finales con datos ficticios y puesta en marcha limpia para el 1 de enero de 2027.
+- **Siguiente paso:** pruebas finales con datos ficticios y puesta en marcha limpia, sin fecha límite.
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 
