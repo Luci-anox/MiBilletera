@@ -1,0 +1,105 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metas · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h4 mb-0">Metas</h1>
+  <button class="btn btn-brand" id="nueva" type="button">+ Nueva meta</button>
+ </div>
+ <div id="aviso"></div>
+ <div class="row g-3" id="lista"></div>
+ <p class="small text-secondary text-center my-4 d-none" id="vacio">Todavía no hay metas de ahorro.</p>
+ <p class="small text-secondary mt-3 mb-0">El avance es la suma de las transferencias hacia ahorro asociadas a cada meta (menos los retiros desde ahorro). Para aportar, usa «Transferir» en Cuentas y elige la meta.</p>
+</main>
+
+<div class="modal fade" id="mN" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="mTit">Nueva meta</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><div id="nErr"></div><div class="row g-2">
+  <div class="col-12"><label class="form-label small" for="nN">Nombre</label><input id="nN" maxlength="80" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="nO">Monto objetivo</label><input type="number" min="1" step="1" id="nO" class="form-control"></div>
+  <div class="col-6"><label class="form-label small" for="nF">Fecha objetivo (opcional)</label><input type="date" id="nF" class="form-control"></div>
+ </div></div>
+ <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="nOk">Guardar meta</button></div></div></div></div>
+
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('metas');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+const errBox=(id,t)=>$(id).innerHTML=t?`<div class="alert alert-danger py-2">${esc(t)}</div>`:'';
+const csrf=()=>document.cookie.match(/csrftoken=([^;]+)/)[1];
+let editMeta=null;
+const mN=new bootstrap.Modal($('mN'));
+
+async function enviar(url,payload){
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload||{})});
+ const j=await res.json();
+ if(!res.ok)throw new Error(j.error||'Ocurrió un error.');
+ D=j;pintar();return j;
+}
+
+function pintar(){
+ const metas=D.metas||[];
+ $('vacio').classList.toggle('d-none',metas.length>0);
+ $('lista').innerHTML=metas.map(m=>{
+  const ap=m.aportes||[];
+  const apHtml=ap.length
+   ?'<ul class="list-unstyled small mb-0">'+ap.map(x=>`<li class="d-flex justify-content-between py-1 border-top"><span>${fmtFecha(x.fecha)} · ${esc(x.cuenta)} → ${esc(x.destino)}${x.nota?' · '+esc(x.nota):''}</span><b class="text-nowrap ${x.monto>=0?'t-transferencia':'t-gasto'}">${peso(x.monto,true)}</b></li>`).join('')+'</ul>'
+   :'<div class="small text-secondary">Aún sin aportes.</div>';
+  return `<div class="col-md-6"><div class="card h-100 ${m.activa?'':'opacity-75'}"><div class="card-body">
+   <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+    <div class="card-title mb-0">${esc(m.nombre)} ${m.activa?'':'<span class="badge-t b-fijo ms-1">Archivada</span>'}</div>
+    <span class="fw-semibold">${m.porcentaje}%</span>
+   </div>
+   <div class="barra mb-2"><i style="width:${m.porcentaje}%"></i></div>
+   <div class="d-flex justify-content-between small mb-3"><span>${peso(m.avance)} de ${peso(m.monto_objetivo)}</span><span class="text-secondary">${m.fecha_objetivo?'Para el '+fmtFecha(m.fecha_objetivo):'Sin fecha objetivo'}</span></div>
+   <div class="small text-secondary mb-1">Aportes</div>${apHtml}
+   <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
+    <button class="btn btn-sm btn-outline-secondary" data-e="${m.id}">Editar</button>
+    <button class="btn btn-sm btn-outline-secondary" data-t="${m.id}">${m.activa?'Archivar':'Restaurar'}</button>
+   </div>
+  </div></div></div>`;
+ }).join('');
+}
+
+$('nueva').onclick=()=>{
+ editMeta=null;errBox('nErr','');
+ $('mTit').textContent='Nueva meta';
+ ['nN','nO','nF'].forEach(i=>$(i).value='');
+ mN.show();
+};
+
+$('lista').onclick=async(e)=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.e){
+  const m=D.metas.find(x=>x.id===+b.dataset.e);if(!m)return;
+  editMeta=m;errBox('nErr','');
+  $('mTit').textContent='Editar meta';
+  $('nN').value=m.nombre;$('nO').value=m.monto_objetivo;$('nF').value=m.fecha_objetivo||'';
+  mN.show();
+ }else if(b.dataset.t){
+  const m=D.metas.find(x=>x.id===+b.dataset.t);
+  try{
+   await enviar(`/metas/${b.dataset.t}/toggle/`,{});
+   if(m)aviso(`Meta «${m.nombre}» ${m.activa?'archivada':'restaurada'}.`,'info');
+  }catch(err){aviso(err.message,'danger');}
+ }
+};
+
+$('nOk').onclick=async()=>{
+ const n=$('nN').value.trim(), o=$('nO').value.trim(), f=$('nF').value;
+ if(!n)return errBox('nErr','Falta el nombre.');
+ if(!/^[1-9]\d*$/.test(o))return errBox('nErr','El objetivo debe ser un entero mayor a 0.');
+ $('nOk').disabled=true;
+ try{
+  const url=editMeta?`/metas/${editMeta.id}/editar/`:'/metas/crear/';
+  await enviar(url,{nombre:n,monto_objetivo:+o,fecha_objetivo:f||null});
+  mN.hide();aviso(editMeta?'Meta actualizada.':'Meta creada.','success');
+ }catch(err){errBox('nErr',err.message);}
+ finally{$('nOk').disabled=false;}
+};
+
+pintar();
+</script></body></html>

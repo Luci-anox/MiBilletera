@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Versión** | **2.1** |
+| **Versión** | **2.2** |
 | **Última actualización** | 28 de diciembre de 2026 |
-| **Fase actual** | **Bloque 3 (Análisis y planificación) corregido y probado** → siguiente: Bloque 4 (Extras) |
+| **Fase actual** | **Bloque 4 (Extras) completado y probado** → siguiente: Pruebas y puesta en marcha (30–31 dic) |
 | **Fecha objetivo de uso real** | **1 de enero de 2027** |
 | **Idioma de trabajo** | Español |
 
@@ -756,7 +756,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 1. Núcleo | ✅ Completado y probado (pasos 1 a 6: entorno, registro, cuentas, categorías, movimientos, respaldos y tests) |
 | 2. Reportes base | ✅ Completado y probado (F-10 Inicio, F-11 Resumen anual, F-15 gráficos y tests) |
 | 3. Análisis y planificación | ✅ Completado y probado (F-07, F-17, F-16, F-18, F-13, F-21 diaria, R-08 filtro solo ing./gasto, R-10/F-12 con recurrentes, R-11 simple, correcciones del 28-dic y tests) |
-| 4. Extras | ⬜ Pendiente |
+| 4. Extras | ✅ Completado y probado (R-05 Metas, N-02 Día sin gastos, N-03 Días sin registrar, R-09 Suscripciones, F-14 50/30/20, F-20 Proyección y tests) |
 | Pruebas y puesta en marcha | ⬜ Pendiente |
 
 ### 17.2 Bitácora de versiones
@@ -777,6 +777,7 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
 | 1.9 | 27-dic-2026 | Bloque 2 completado y probado: app `reportes`, Inicio (`/` y `/inicio/`), Resumen anual (`/anual/`), gráficos Chart.js locales y tests (17.10) |
 | 2.0 | 27-dic-2026 | Bloque 3 completado y probado: etiquetas (F-07), filtros (F-17/R-08), calendario y semanas (F-16/F-18), app `planificacion` (F-13), evolución diaria en `/anual/` (F-21), Libre por día (F-12) y Próximos pagos en Inicio (17.11) |
 | 2.1 | 28-dic-2026 | Correcciones de revisión del Bloque 3: R-10/F-12 descontando recurrentes activos (incluidos atrasados y repeticiones semanales/quincenales), rechazo de archivados al confirmar, `fQ` sin sobrescritura con foco, filtro naturaleza solo ingresos/gastos, edición de cuenta destino en transferencias, verificación offline y 42 tests OK (17.12) |
+| 2.2 | 28-dic-2026 | Bloque 4 completado y probado: Metas (R-05/RN-14), Día sin gastos (N-02/RN-12), Días sin registrar (N-03), Suscripciones (R-09), 50/30/20 (F-14) y Proyección de fin de mes (F-20); las 11 pantallas activas y 49 tests OK (17.13) |
 
 ### 17.3 Registro de decisiones
 
@@ -868,6 +869,19 @@ Empieza resumiéndome en 5 líneas qué vas a construir y en qué orden.
   - `templates/inicio.html` y `reportes/views.py`: confirmar u omitir pagos planificados directamente desde Inicio (con `@ensure_csrf_cookie`).
 - **Pospuesto:** admin de Django (sección 12.1) para después del 1-ene.
 - **Tests:** `../.venv/bin/python manage.py test cuentas movimientos planificacion respaldos reportes -v 2` → **43 tests OK**.
+
+### 17.13 Notas del Bloque 4 (28-dic)
+
+- **Migraciones nuevas:** `planificacion.0002_meta`, `movimientos.0004_diasingastos_movimiento_meta`.
+- **En la app real ahora funcionan las 11 pantallas** (`HECHAS` completo en `static/js/app.js`).
+- **Funciones agregadas:**
+  - **Metas (`R-05` / `RN-14`):** modelo `Meta`, FK `Movimiento.meta`, pantalla `/metas/` (crear, editar, archivar/restaurar, barra de progreso y aportes), selector opcional de meta en `Cuentas → Transferir` cuando solo una de las cuentas (origen o destino) es de tipo `ahorro`.
+  - **Día sin gastos (`N-02` / `RN-12`):** modelo `DiaSinGastos`, endpoint `/registro/sin-gastos/`, botón habilitado en `/registro/` y etiqueta «Sin gastos» en `/calendario/`.
+  - **Días sin registrar (`N-03`):** tarjeta en Inicio con los últimos 14 días (hasta ayer) sin movimientos ni marca de día sin gastos, con enlace directo a `/registro/?fecha=...`.
+  - **Suscripciones (`R-09`):** panel en `/planificado/` con costo mensual y anual equivalente (solo gastos recurrentes activos con `es_suscripcion=True`).
+  - **50/30/20 (`F-14`) y proyección de fin de mes (`F-20`):** pantalla `/reparto/` con navegación mensual; F-20 usa `Movimiento.naturaleza == "variable"`, días transcurridos `hoy.day`, días restantes incluyendo hoy y todas las ocurrencias de recurrentes activos hasta fin del mes actual.
+- **Tests:** `../.venv/bin/python manage.py test cuentas movimientos planificacion respaldos reportes -v 2` → **49 tests OK**. (Quedan cubiertas todas las reglas RN-01 a RN-15, incluidas RN-07, RN-12 y RN-14.)
+- **Siguiente paso:** pruebas finales con datos ficticios y puesta en marcha limpia para el 1 de enero de 2027.
 
 ### 17.4 Notas del chat del 14-dic (Bloque 0)
 

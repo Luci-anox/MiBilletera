@@ -233,3 +233,19 @@ class EtiquetasYFiltrosTests(TestCase):
             "cuenta": self.debito.id, "cuenta_destino": nueva.id, "nota": "",
         })
         self.assertEqual(r4.status_code, 400)
+
+    def test_dia_sin_gastos_rn12(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import DiaSinGastos
+        hoy = timezone.localdate()
+        bad = self.post_json("/registro/sin-gastos/", {"fecha": (hoy + timedelta(days=1)).isoformat()})
+        self.assertEqual(bad.status_code, 400)
+        ok1 = self.post_json("/registro/sin-gastos/", {"fecha": hoy.isoformat()})
+        self.assertEqual(ok1.status_code, 200)
+        self.assertTrue(ok1.json()["creado"])
+        ok2 = self.post_json("/registro/sin-gastos/", {"fecha": hoy.isoformat()})
+        self.assertEqual(ok2.status_code, 200)
+        self.assertFalse(ok2.json()["creado"])
+        self.assertEqual(DiaSinGastos.objects.count(), 1)
+        self.assertEqual(Movimiento.objects.count(), 0)

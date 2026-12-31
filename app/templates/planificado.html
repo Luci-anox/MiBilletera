@@ -9,10 +9,14 @@
  </div>
  <div id="aviso"></div>
  <div class="card mb-3"><div class="panel-head"><span class="ico" data-ico="clock"></span><span class="panel-title">Pendientes de confirmar este mes</span></div><div class="card-body"><div id="pend"></div></div></div>
- <div class="card"><div class="panel-head"><span class="ico" data-ico="repeat"></span><span class="panel-title">Movimientos recurrentes</span></div><div class="card-body">
+ <div class="card mb-3"><div class="panel-head"><span class="ico" data-ico="repeat"></span><span class="panel-title">Movimientos recurrentes</span></div><div class="card-body">
   <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Nombre</th><th>Tipo</th><th class="num">Monto</th><th>Frecuencia</th><th>Próximo</th><th>Cuenta · categoría</th><th></th><th>Activo</th><th></th></tr></thead><tbody id="recs"></tbody></table></div>
   <p class="text-secondary text-center my-4 d-none" id="recsVacio">Todavía no hay movimientos recurrentes configurados.</p>
   <p class="small text-secondary mt-3 mb-0">Los recurrentes no crean movimientos automáticamente ni afectan el saldo hasta que los confirmas. Si el día no existe en el mes (ej. 31), se usa el último día del mes.</p>
+ </div></div>
+ <div class="card"><div class="panel-head"><span class="ico" data-ico="card"></span><span class="panel-title">Suscripciones</span></div><div class="card-body">
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Nombre</th><th>Frecuencia</th><th class="num">Costo mensual</th><th class="num">Costo anual</th></tr></thead><tbody id="susc"></tbody></table></div>
+  <p class="text-secondary text-center my-3 d-none" id="suscVacio">No hay suscripciones activas. Marca «Es suscripción» al crear o editar un gasto recurrente.</p>
  </div></div>
 </main>
 
@@ -79,6 +83,13 @@ function pintar(){
   <td><input type="checkbox" class="form-check-input" data-a="${r.id}" ${r.activo?'checked':''} aria-label="Activar o pausar ${esc(r.nombre)}"></td>
   <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-e="${r.id}">Editar</button></td>
  </tr>`).join('');
+
+ const susc=D.suscripciones||[];
+ $('suscVacio').classList.toggle('d-none',susc.length>0);
+ $('susc').innerHTML=susc.length
+  ?susc.map(s=>`<tr><td>${esc(s.nombre)}</td><td>${nomFrec[s.frecuencia]||esc(s.frecuencia)}</td><td class="num">${peso(s.costo_mensual)}</td><td class="num">${peso(s.costo_anual)}</td></tr>`).join('')
+   +`<tr class="fw-semibold"><td colspan="2">Total</td><td class="num">${peso(D.suscripciones_total_mensual||0)}</td><td class="num">${peso(D.suscripciones_total_anual||0)}</td></tr>`
+  :'';
 }
 
 const mC=new bootstrap.Modal($('mC'));

@@ -1,13 +1,13 @@
 import calendar
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from django.db.models import Case, F, IntegerField, Sum, When
 from django.db.models.functions import ExtractDay, ExtractMonth
 from django.utils import timezone
 
 from cuentas.models import Cuenta
-from movimientos.models import Movimiento
+from movimientos.models import DiaSinGastos, Movimiento
 from planificacion.models import Recurrente
 
 MESES_ES = (
@@ -183,6 +183,22 @@ def datos_inicio(anio, mes):
         libre_por_dia = None
         libre_alerta = False
 
+    # N-03: días de los últimos 14 (hasta ayer) sin movimientos ni marca "sin gastos"
+    desde_14 = hoy - timedelta(days=14)
+    ayer = hoy - timedelta(days=1)
+    con_mov = set(
+        Movimiento.objects.filter(fecha__range=(desde_14, ayer)).values_list("fecha", flat=True)
+    )
+    con_marca = set(
+        DiaSinGastos.objects.filter(fecha__range=(desde_14, ayer)).values_list("fecha", flat=True)
+    )
+    registrados = con_mov | con_marca
+    dias_sin_registrar = [
+        (hoy - timedelta(days=i)).isoformat()
+        for i in range(1, 15)
+        if (hoy - timedelta(days=i)) not in registrados
+    ]
+
     mes_ant = f"{anio - 1}-12" if mes == 1 else f"{anio}-{mes - 1:02d}"
     mes_sig = f"{anio + 1}-01" if mes == 12 else f"{anio}-{mes + 1:02d}"
 
@@ -205,6 +221,7 @@ def datos_inicio(anio, mes):
         "balance": ingresos - gastos,
         "categorias_gasto": categorias_gasto,
         "proximos_pagos": proximos_pagos,
+        "dias_sin_registrar": dias_sin_registrar,
         "ultimos": ultimos,
     }
 
@@ -481,6 +498,11 @@ def datos_calendario(anio, mes):
             sem_ini = None
             sem_fin = None
 
+    dias_sin_gastos = [
+        f.isoformat()
+        for f in DiaSinGastos.objects.filter(fecha__range=(inicio, fin)).values_list("fecha", flat=True)
+    ]
+
     mes_ant = f"{anio - 1}-12" if mes == 1 else f"{anio}-{mes - 1:02d}"
     mes_sig = f"{anio + 1}-01" if mes == 12 else f"{anio}-{mes + 1:02d}"
 
@@ -498,5 +520,110 @@ def datos_calendario(anio, mes):
         "total_gastos": total_gastos,
         "totales_dia": totales_dia,
         "movimientos_dia": dict(movimientos_dia),
+        "dias_sin_gastos": dias_sin_gastos,
         "semanas": semanas,
+    }
+
+
+def _sumar_pendientes_mes(tipo, fin_mes_actual):
+    """Suma todas las ocurrencias de Recurrente activos hasta fin_mes_actual."""
+    total = 0
+    recs = Recurrente.objects.filter(
+        activo=True,
+        tipo=tipo,
+        proximo_vencimiento__lte=fin_mes_actual,
+    )
+    for r in recs:
+        fecha_occ = r.proximo_vencimiento
+        while fecha_occ <= fin_mes_actual:
+            total += r.monto
+            fecha_occ = r.calcular_siguiente_fecha(desde=fecha_occ)
+    return total
+
+
+def datos_reparto(anio, mes):
+    """Regla 50/30/20 (F-14) y proyección de fin de mes (F-20)."""
+    hoy = timezone.localdate()
+    ultimo_dia = calendar.monthrange(anio, mes)[1]
+    inicio = date(anio, mes, 1)
+    fin = date(anio, mes, ultimo_dia)
+
+    movs_mes = Movimiento.objects.filter(fecha__range=(inicio, fin)).select_related(
+        "categoria", "cuenta", "cuenta_destino"
+    )
+    ingresos = 0
+    necesidades = 0
+    gustos = 0
+    ahorro_neto = 0
+    gasto_variable_mes = 0
+
+    for m in movs_mes:
+        if m.tipo == "ingreso":
+            ingresos += m.monto
+        elif m.tipo == "gasto":
+            if m.categoria_id and m.categoria.clasificacion == "necesidad":
+                necesidades += m.monto
+            elif m.categoria_id and m.categoria.clasificacion == "gusto":
+                gustos += m.monto
+            if m.naturaleza == "variable" and m.fecha <= hoy:
+                gasto_variable_mes += m.monto
+        elif m.tipo == "transferencia":
+            dest_ah = bool(m.cuenta_destino_id and m.cuenta_destino.tipo == "ahorro")
+            orig_ah = m.cuenta.tipo == "ahorro"
+            if dest_ah and not orig_ah:
+                ahorro_neto += m.monto
+            elif orig_ah and not dest_ah:
+                ahorro_neto -= m.monto
+
+    def pct(valor):
+        return round(valor / ingresos * 100) if ingresos else 0
+
+    reparto = {
+        "ingresos": ingresos,
+        "necesidades": {"monto": necesidades, "pct": pct(necesidades), "ideal": 50},
+        "gustos": {"monto": gustos, "pct": pct(gustos), "ideal": 30},
+        "ahorro": {"monto": ahorro_neto, "pct": pct(ahorro_neto), "ideal": 20},
+    }
+
+    es_mes_actual = (anio == hoy.year and mes == hoy.month)
+    proyeccion = None
+    if es_mes_actual:
+        cuentas = list(Cuenta.objects.all().order_by("id"))
+        deltas_actual = _deltas_por_cuenta(Movimiento.objects.all())
+        disponible = sum(
+            c.saldo_inicial + deltas_actual[c.id]
+            for c in cuentas
+            if c.es_disponible
+        )
+        pendientes_ing = _sumar_pendientes_mes("ingreso", fin)
+        pendientes_gas = _sumar_pendientes_mes("gasto", fin)
+        dias_transcurridos = hoy.day
+        dias_restantes = ultimo_dia - hoy.day + 1
+        promedio_diario_var = gasto_variable_mes // dias_transcurridos
+        gasto_var_proyectado = promedio_diario_var * dias_restantes
+        saldo_proyectado = disponible + pendientes_ing - pendientes_gas - gasto_var_proyectado
+        proyeccion = {
+            "disponible": disponible,
+            "pendientes_ingreso": pendientes_ing,
+            "pendientes_gasto": pendientes_gas,
+            "gasto_variable_mes": gasto_variable_mes,
+            "dias_transcurridos": dias_transcurridos,
+            "dias_restantes": dias_restantes,
+            "promedio_diario_variable": promedio_diario_var,
+            "gasto_variable_proyectado": gasto_var_proyectado,
+            "saldo_proyectado": saldo_proyectado,
+            "fin_mes": fin.isoformat(),
+        }
+
+    mes_ant = f"{anio - 1}-12" if mes == 1 else f"{anio}-{mes - 1:02d}"
+    mes_sig = f"{anio + 1}-01" if mes == 12 else f"{anio}-{mes + 1:02d}"
+
+    return {
+        "mes": f"{anio}-{mes:02d}",
+        "mes_label": f"{MESES_ES[mes]} {anio}",
+        "mes_ant": mes_ant,
+        "mes_sig": mes_sig,
+        "es_mes_actual": es_mes_actual,
+        "reparto": reparto,
+        "proyeccion": proyeccion,
     }

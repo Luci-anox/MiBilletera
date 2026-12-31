@@ -27,6 +27,13 @@ class Etiqueta(models.Model):
         ordering = ["archivada", "nombre"]
 
 
+class DiaSinGastos(models.Model):
+    fecha = models.DateField(unique=True)
+
+    class Meta:
+        ordering = ["-fecha"]
+
+
 class Movimiento(models.Model):
     TIPOS = [(t, t.capitalize()) for t in ("ingreso", "gasto", "transferencia", "ajuste")]
     fecha = models.DateField()
@@ -40,6 +47,7 @@ class Movimiento(models.Model):
     resta = models.BooleanField(default=False)  # solo ajustes negativos
     etiquetas = models.ManyToManyField(Etiqueta, blank=True, related_name="movimientos")
     recurrente = models.ForeignKey("planificacion.Recurrente", models.SET_NULL, null=True, blank=True, related_name="movimientos")
+    meta = models.ForeignKey("planificacion.Meta", models.SET_NULL, null=True, blank=True, related_name="aportes")
 
     class Meta:
         ordering = ["-fecha", "-id"]

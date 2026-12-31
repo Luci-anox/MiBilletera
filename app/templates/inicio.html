@@ -19,14 +19,18 @@
   <div class="col-6 col-lg-3"><div class="card kpi acc acc-expense h-100"><div class="card-body d-flex justify-content-between align-items-start gap-2"><div><small>Gastos del mes</small><div class="v t-gasto" id="gas"></div><small id="bal"></small></div><span class="ico lg expense" data-ico="down"></span></div></div></div>
  </div>
  <div class="row g-3 mb-3">
-  <div class="col-lg-5"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Gastos por categoría</span></div><div class="card-body">
+  <div class="col-lg-4"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Gastos por categoría</span></div><div class="card-body">
    <div class="row align-items-center" id="donaWrap"><div class="col-6"><canvas id="dona"></canvas></div><div class="col-6 small" id="leyenda"></div></div>
    <p class="text-secondary text-center my-4 d-none" id="donaVacio">Sin gastos registrados en este mes.</p>
   </div></div></div>
-  <div class="col-lg-7"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="card"></span><span class="panel-title">Próximos pagos</span><a class="ms-auto small" href="/planificado/">Ver planificado</a></div><div class="card-body">
+  <div class="col-md-7 col-lg-5"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="card"></span><span class="panel-title">Próximos pagos</span><a class="ms-auto small" href="/planificado/">Ver planificado</a></div><div class="card-body">
    <ul class="list-unstyled mb-2" id="prox"></ul>
    <p class="text-secondary text-center my-4 d-none" id="proxVacio">No hay pagos planificados pendientes este mes.</p>
    <small class="text-secondary" id="proxNota"></small>
+  </div></div></div>
+  <div class="col-md-5 col-lg-3"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="calendar"></span><span class="panel-title">Días sin registrar</span></div><div class="card-body">
+   <ul class="list-unstyled mb-0" id="sinreg"></ul>
+   <p class="text-secondary text-center my-3 d-none" id="sinregOk">Todos los últimos 14 días están registrados.</p>
   </div></div></div>
  </div>
  <div class="card"><div class="panel-head"><span class="ico" data-ico="clock"></span><span class="panel-title">Últimos movimientos</span></div><div class="card-body">
@@ -110,6 +114,11 @@ function pintar(){
   return `<li class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-bottom"><span>${esc(p.nombre)}<br>${sub}</span><span class="text-nowrap"><b class="me-2 t-${p.tipo}">${sig}</b><button class="btn btn-sm btn-outline-success" data-pc="${p.id}">Confirmar</button> <button class="btn btn-sm btn-outline-secondary" data-po="${p.id}">Omitir</button></span></li>`;
  }).join('')+(prox.length>5?`<li class="text-secondary small pt-2">y ${prox.length-5} más en Planificado</li>`:'');
  $('proxNota').textContent=(D.es_mes_actual&&D.pendientes_gasto_mes>0)?`Gastos pendientes del mes: ${peso(D.pendientes_gasto_mes)}`:'';
+
+ const faltan=D.dias_sin_registrar||[];
+ $('sinregOk').classList.toggle('d-none',faltan.length>0);
+ $('sinreg').innerHTML=faltan.slice(0,5).map(f=>`<li class="d-flex justify-content-between py-1"><span>${fmtFecha(f)}</span><a href="/registro/?fecha=${encodeURIComponent(f)}">Completar</a></li>`).join('')
+  +(faltan.length>5?`<li class="text-secondary small pt-1">y ${faltan.length-5} más</li>`:'');
 
  const ult=D.ultimos;
  $('ultVacio').classList.toggle('d-none',ult.length>0);

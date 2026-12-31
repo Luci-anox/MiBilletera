@@ -177,3 +177,97 @@ class PlanificacionTests(TestCase):
             })
         self.assertEqual(r2.status_code, 400)
         self.assertEqual(Movimiento.objects.count(), 0)
+
+
+class MetasYSuscripcionesTests(TestCase):
+    def setUp(self):
+        self.debito = Cuenta.objects.create(
+            nombre="Débito", tipo="débito", saldo_inicial=200000,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=True,
+        )
+        self.efectivo = Cuenta.objects.create(
+            nombre="Efectivo", tipo="efectivo", saldo_inicial=50000,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=True,
+        )
+        self.ahorro = Cuenta.objects.create(
+            nombre="Ahorro", tipo="ahorro", saldo_inicial=100000,
+            fecha_saldo_inicial=date(2026, 1, 1), es_disponible=False,
+        )
+        self.cat_g = Categoria.objects.create(nombre="Suscripciones", tipo="gasto", color="#D95D5D")
+
+    def post_json(self, url, payload):
+        return self.client.post(url, json.dumps(payload), content_type="application/json")
+
+    def test_metas_aportes_y_retiros_rn14(self):
+        from .models import Meta
+        r = self.client.get("/metas/")
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, "metas.html")
+
+        ok = self.post_json("/metas/crear/", {
+            "nombre": "Notebook", "monto_objetivo": 500000, "fecha_objetivo": "2027-06-30",
+        })
+        self.assertEqual(ok.status_code, 200)
+        meta = Meta.objects.get()
+
+        # Rechazar asociar meta entre dos cuentas que no son ahorro
+        bad = self.post_json("/cuentas/transferir/", {
+            "origen": self.debito.id, "destino": self.efectivo.id,
+            "monto": 10000, "fecha": "2026-12-10", "meta": meta.id,
+        })
+        self.assertEqual(bad.status_code, 400)
+
+        # Aporte hacia ahorro (+150000)
+        a1 = self.post_json("/cuentas/transferir/", {
+            "origen": self.debito.id, "destino": self.ahorro.id,
+            "monto": 150000, "fecha": "2026-12-10", "meta": meta.id,
+        })
+        self.assertEqual(a1.status_code, 200)
+
+        # Retiro desde ahorro (-50000)
+        a2 = self.post_json("/cuentas/transferir/", {
+            "origen": self.ahorro.id, "destino": self.debito.id,
+            "monto": 50000, "fecha": "2026-12-12", "meta": meta.id,
+        })
+        self.assertEqual(a2.status_code, 200)
+
+        d = self.client.get("/metas/", HTTP_X_REQUESTED_WITH="fetch").json()
+        self.assertEqual(d["metas"][0]["avance"], 100000)
+        self.assertEqual(d["metas"][0]["porcentaje"], 20)
+        self.assertEqual(len(d["metas"][0]["aportes"]), 2)
+
+        # Editar y toggle
+        ed = self.post_json(f"/metas/{meta.id}/editar/", {
+            "nombre": "Laptop", "monto_objetivo": 400000, "fecha_objetivo": None,
+        })
+        self.assertEqual(ed.status_code, 200)
+        self.assertEqual(ed.json()["metas"][0]["porcentaje"], 25)
+        tg = self.post_json(f"/metas/{meta.id}/toggle/", {})
+        self.assertEqual(tg.status_code, 200)
+        self.assertFalse(tg.json()["metas"][0]["activa"])
+
+    def test_suscripciones_r09(self):
+        Recurrente.objects.create(
+            nombre="Spotify", tipo="gasto", monto=5000, cuenta=self.debito,
+            categoria=self.cat_g, frecuencia="mensual", proximo_vencimiento=date(2027, 1, 10),
+            es_suscripcion=True, activo=True,
+        )
+        Recurrente.objects.create(
+            nombre="Dominio", tipo="gasto", monto=12000, cuenta=self.debito,
+            categoria=self.cat_g, frecuencia="anual", proximo_vencimiento=date(2027, 5, 1),
+            es_suscripcion=True, activo=True,
+        )
+        Recurrente.objects.create(
+            nombre="Pausada", tipo="gasto", monto=9999, cuenta=self.debito,
+            categoria=self.cat_g, frecuencia="mensual", proximo_vencimiento=date(2027, 1, 1),
+            es_suscripcion=True, activo=False,
+        )
+        Recurrente.objects.create(
+            nombre="Arriendo", tipo="gasto", monto=100000, cuenta=self.debito,
+            categoria=self.cat_g, frecuencia="mensual", proximo_vencimiento=date(2027, 1, 5),
+            es_suscripcion=False, activo=True,
+        )
+        d = self.client.get("/planificado/", HTTP_X_REQUESTED_WITH="fetch").json()
+        self.assertEqual(len(d["suscripciones"]), 2)
+        self.assertEqual(d["suscripciones_total_mensual"], 6000)
+        self.assertEqual(d["suscripciones_total_anual"], 72000)

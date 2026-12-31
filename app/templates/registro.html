@@ -59,7 +59,17 @@ function suma(){let i=0,g=0;document.querySelectorAll('#lineas tr').forEach(r=>{
  $('tIng').textContent=peso(i);$('tGas').textContent=peso(g)}
 actualizarDatalist();
 $('agregar').onclick=linea;linea();
-$('sinGastos').hidden=true; // Bloque 4
+$('sinGastos').onclick=async()=>{
+ if(!f.value||f.value>hoyIso)return aviso('La fecha no puede ser futura.','danger');
+ $('sinGastos').disabled=true;
+ try{
+  const res=await fetch('/registro/sin-gastos/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.cookie.match(/csrftoken=([^;]+)/)[1]},body:JSON.stringify({fecha:f.value})});
+  const j=await res.json();
+  if(!res.ok)return aviso(j.error||'No se pudo marcar el día.','danger');
+  aviso(j.creado?`Día ${fmtFecha(j.fecha)} marcado como «Sin gastos».`:`El día ${fmtFecha(j.fecha)} ya estaba marcado como «Sin gastos».`,'info');
+ }catch(e){aviso('No se pudo guardar. Revisa que la app siga abierta.','danger')}
+ finally{$('sinGastos').disabled=false}
+};
 $('guardar').onclick=async()=>{
  const lineas=[];
  for(const r of document.querySelectorAll('#lineas tr')){

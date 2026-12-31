@@ -49,3 +49,11 @@ def calendario(request):
     if request.headers.get("X-Requested-With") == "fetch":
         return JsonResponse(datos)
     return render(request, "calendario.html", {"datos": datos})
+
+
+def reparto(request):
+    anio, mes = _parse_mes(request.GET.get("mes"))
+    datos = servicio.datos_reparto(anio, mes)
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JsonResponse(datos)
+    return render(request, "reparto.html", {"datos": datos})

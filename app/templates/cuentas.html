@@ -27,6 +27,7 @@
   <div class="col-6"><label class="form-label small" for="tD">Destino</label><select id="tD" class="form-select"></select></div>
   <div class="col-6"><label class="form-label small" for="tM">Monto</label><input type="number" min="1" step="1" id="tM" class="form-control"></div>
   <div class="col-6"><label class="form-label small" for="tF">Fecha</label><input type="date" id="tF" class="form-control"></div>
+  <div class="col-12 d-none" id="tMetaWrap"><label class="form-label small" for="tMeta">Meta (opcional)</label><select id="tMeta" class="form-select"></select></div>
   <div class="col-12"><label class="form-label small" for="tN">Nota (opcional)</label><input id="tN" class="form-control" placeholder="Opcional"></div>
  </div></div>
  <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-brand" id="tOk">Transferir</button></div></div></div></div>
@@ -100,30 +101,52 @@ function pintar(){
  $('hist').innerHTML=D.hist.map(m=>{
   const val=m.tipo==='ajuste'?(m.resta?-m.monto:m.monto):m.monto;
   const det=esc(m.cuenta)+(m.destino?' → '+esc(m.destino):'');
+  const metaB=m.meta?` <span class="badge-t b-disp">${esc(m.meta)}</span>`:'';
   const nota=m.nota?`<br><small class="text-secondary">${esc(m.nota)}</small>`:'';
   return `<tr><td>${fmtFecha(m.fecha)}</td><td><span class="badge-t b-${m.tipo}">${m.tipo==='ajuste'?'Ajuste':'Transferencia'}</span></td>
-   <td>${det}${nota}</td><td class="num fw-semibold t-${m.tipo}">${m.tipo==='ajuste'?peso(val,true):peso(m.monto)}</td></tr>`;
+   <td>${det}${metaB}${nota}</td><td class="num fw-semibold t-${m.tipo}">${m.tipo==='ajuste'?peso(val,true):peso(m.monto)}</td></tr>`;
  }).join('');
 }
 
 const mT=new bootstrap.Modal($('mT')),mA=new bootstrap.Modal($('mA')),mC=new bootstrap.Modal($('mC'));
+
+function actualizarMetaTransf(){
+ const o=getCuenta($('tO').value), d=getCuenta($('tD').value);
+ const metas=D.metas||[];
+ const aplica=o&&d&&((o.tipo==='ahorro')!==(d.tipo==='ahorro'))&&metas.length>0;
+ $('tMetaWrap').classList.toggle('d-none',!aplica);
+ if(aplica){
+  const prev=$('tMeta').value;
+  $('tMeta').innerHTML='<option value="">Sin meta</option>'+metas.map(x=>new Option(x.nombre,x.id).outerHTML).join('');
+  if(prev&&metas.some(x=>String(x.id)===prev))$('tMeta').value=prev;
+ }else{
+  $('tMeta').value='';
+ }
+}
+$('tO').onchange=actualizarMetaTransf;
+$('tD').onchange=actualizarMetaTransf;
 
 $('bTransf').onclick=()=>{
  const act=activas();
  errBox('tErr','');$('tM').value='';$('tN').value='';$('tF').value=D.hoy;
  const ah=act.find(c=>c.tipo==='ahorro');
  if(act.length>=2){$('tO').value=act[0].id;$('tD').value=(ah&&ah.id!==act[0].id)?ah.id:act[1].id;}
+ $('tMeta').value='';
+ actualizarMetaTransf();
  mT.show();
 };
 $('tOk').onclick=async()=>{
  const o=+$('tO').value,d=+$('tD').value,mv=$('tM').value.trim(),f=$('tF').value,n=$('tN').value;
+ const metaVal=$('tMetaWrap').classList.contains('d-none')?'':$('tMeta').value;
  if(o===d)return errBox('tErr','El origen y el destino deben ser distintos.');
  if(!/^[1-9]\d*$/.test(mv))return errBox('tErr','El monto debe ser un entero mayor a 0.');
  if(!f||f>D.hoy)return errBox('tErr','La fecha no puede ser futura.');
  $('tOk').disabled=true;
  try{
   const nomO=getCuenta(o).nombre,nomD=getCuenta(d).nombre;
-  await enviar('/cuentas/transferir/',{origen:o,destino:d,monto:+mv,fecha:f,nota:n});
+  const payload={origen:o,destino:d,monto:+mv,fecha:f,nota:n};
+  if(metaVal)payload.meta=+metaVal;
+  await enviar('/cuentas/transferir/',payload);
   mT.hide();aviso(`Se transfirieron ${peso(+mv)} de ${nomO} a ${nomD}. No cuenta como ingreso ni gasto.`,'success');
  }catch(e){errBox('tErr',e.message);}finally{$('tOk').disabled=false;}
 };

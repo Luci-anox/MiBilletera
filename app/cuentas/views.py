@@ -9,6 +9,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from movimientos.models import Movimiento
+from planificacion.models import Meta
 from .models import Cuenta
 
 TIPOS_VALIDOS = {"efectivo", "débito", "ahorro", "crédito"}
@@ -71,7 +72,7 @@ def _serializar_estado():
         })
     hist_qs = (Movimiento.objects
                .filter(tipo__in=("transferencia", "ajuste"))
-               .select_related("cuenta", "cuenta_destino")
+               .select_related("cuenta", "cuenta_destino", "meta")
                .order_by("-fecha", "-id"))
     hist = [{
         "id": m.id,
@@ -81,13 +82,16 @@ def _serializar_estado():
         "resta": m.resta,
         "cuenta": m.cuenta.nombre,
         "destino": m.cuenta_destino.nombre if m.cuenta_destino_id else "",
+        "meta": m.meta.nombre if m.meta_id else "",
         "nota": m.nota,
     } for m in hist_qs]
+    metas = list(Meta.objects.filter(activa=True).order_by("fecha_objetivo", "nombre").values("id", "nombre"))
     return {
         "cuentas": cuentas,
         "disponible": disponible,
         "total": total,
         "hist": hist,
+        "metas": metas,
         "hoy": timezone.localdate().isoformat(),
     }
 
@@ -198,9 +202,19 @@ def transferir(request):
         destino_id = datos.get("destino")
         if type(origen_id) is not int or type(destino_id) is not int:
             raise ValidationError("Debes elegir cuentas de origen y destino válidas.")
+        meta_raw = datos.get("meta")
+        meta = None
         with transaction.atomic():
             origen = Cuenta.objects.get(pk=origen_id, archivada=False)
             destino = Cuenta.objects.get(pk=destino_id, archivada=False)
+            if meta_raw not in (None, ""):
+                if type(meta_raw) is not int:
+                    raise ValidationError("La meta no es válida.")
+                meta = Meta.objects.filter(pk=meta_raw, activa=True).first()
+                if meta is None:
+                    raise ValidationError("La meta seleccionada no existe o está inactiva.")
+                if (origen.tipo == "ahorro") == (destino.tipo == "ahorro"):
+                    raise ValidationError("Para asociar una meta, solo una de las cuentas (origen o destino) debe ser de ahorro.")
             mov = Movimiento(
                 fecha=fecha,
                 monto=monto,
@@ -208,6 +222,7 @@ def transferir(request):
                 cuenta=origen,
                 cuenta_destino=destino,
                 categoria=None,
+                meta=meta,
                 nota=nota.strip(),
                 naturaleza="variable",
                 resta=False,

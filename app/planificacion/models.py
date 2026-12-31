@@ -67,3 +67,25 @@ class Recurrente(models.Model):
     def avanzar(self):
         self.proximo_vencimiento = self.calcular_siguiente_fecha()
         self.save(update_fields=["proximo_vencimiento"])
+
+
+class Meta(models.Model):
+    nombre = models.CharField(max_length=80)
+    monto_objetivo = models.BigIntegerField(validators=[MinValueValidator(1)])
+    fecha_objetivo = models.DateField(null=True, blank=True)
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-activa", "fecha_objetivo", "nombre", "id"]
+
+    def avance(self):
+        """RN-14: suma de aportes hacia ahorro menos retiros desde ahorro."""
+        aportes = 0
+        for m in self.aportes.select_related("cuenta", "cuenta_destino").filter(tipo="transferencia"):
+            dest_es_ahorro = bool(m.cuenta_destino_id and m.cuenta_destino.tipo == "ahorro")
+            orig_es_ahorro = m.cuenta.tipo == "ahorro"
+            if dest_es_ahorro and not orig_es_ahorro:
+                aportes += m.monto
+            elif orig_es_ahorro and not dest_es_ahorro:
+                aportes -= m.monto
+        return aportes

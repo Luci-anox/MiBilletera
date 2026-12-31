@@ -1,0 +1,66 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>50/30/20 y proyección · Mi Billetera</title><link rel="icon" href="/static/img/logo.png">
+<link rel="stylesheet" href="/static/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><div id="nav"></div>
+<main class="container-xl py-4">
+ <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <button class="btn btn-sm btn-outline-secondary" id="mAnt" type="button" title="Mes anterior">◀</button>
+  <h1 class="h4 mb-0" id="tituloMes">50/30/20 y proyección</h1>
+  <button class="btn btn-sm btn-outline-secondary" id="mSig" type="button" title="Mes siguiente">▶</button>
+ </div>
+ <div id="aviso"></div>
+ <div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="pie"></span><span class="panel-title">Reparto de los ingresos del mes</span></div><div class="card-body"><div id="rep"></div><p class="small text-secondary mb-0 mt-3" id="repNota"></p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="panel-head"><span class="ico" data-ico="trend"></span><span class="panel-title">Proyección de fin de mes</span></div><div class="card-body"><div id="proyWrap"></div><p class="small text-secondary mb-0 mt-2">Saldo proyectado = disponible hoy + ingresos pendientes − gastos pendientes − (promedio diario de gasto variable × días restantes).</p></div></div></div>
+ </div>
+</main>
+<script src="/static/bootstrap/bootstrap.bundle.min.js"></script>{{ datos|json_script:"datos" }}<script src="/static/js/app.js"></script>
+<script>
+nav('reparto');
+let D=JSON.parse(document.getElementById('datos').textContent);
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const aviso=(t,c)=>$('aviso').innerHTML=t?`<div class="alert alert-${c} py-2">${esc(t)}</div>`:'';
+
+async function cargarMes(mes){
+ const res=await fetch(`/reparto/?mes=${encodeURIComponent(mes)}`,{headers:{'X-Requested-With':'fetch'}});
+ if(!res.ok)return aviso('No se pudo cargar el mes.','danger');
+ D=await res.json();
+ history.replaceState(null,'',`/reparto/?mes=${encodeURIComponent(D.mes)}`);
+ aviso('','');pintar();
+}
+
+function pintar(){
+ $('tituloMes').textContent=`50/30/20 y proyección · ${D.mes_label}`;
+ const r=D.reparto;
+ if(r.ingresos>0){
+  const items=[['Necesidades',r.necesidades],['Gustos',r.gustos],['Ahorro',r.ahorro]];
+  $('rep').innerHTML=items.map(([n,x])=>{
+   const w=Math.max(0,Math.min(100,x.pct));
+   return `<div class="mb-3"><div class="d-flex justify-content-between small mb-1"><span>${esc(n)} · ${peso(x.monto)}</span><span><b>${x.pct}%</b> <span class="text-secondary">de ${x.ideal}% ideal</span></span></div><div class="barra"><i style="width:${w}%"></i><b style="left:${x.ideal}%"></b></div></div>`;
+  }).join('');
+  $('repNota').textContent=`Base: ingresos del mes ${peso(r.ingresos)}. La marca oscura indica la meta 50/30/20.`;
+ }else{
+  $('rep').innerHTML='<p class="text-secondary mb-0">Aún no hay ingresos registrados este mes para calcular la regla 50/30/20.</p>';
+  $('repNota').textContent='';
+ }
+
+ if(D.es_mes_actual&&D.proyeccion){
+  const p=D.proyeccion;
+  const fila=(t,v,c)=>`<tr><td>${esc(t)}</td><td class="num ${c||''}">${v}</td></tr>`;
+  $('proyWrap').innerHTML=`<table class="table table-sm mb-0"><tbody>`
+   +fila('Disponible hoy',peso(p.disponible))
+   +fila('Ingresos planificados pendientes',peso(p.pendientes_ingreso,true),'t-ingreso')
+   +fila('Gastos planificados pendientes',peso(-p.pendientes_gasto),'t-gasto')
+   +fila(`Gasto variable: ${peso(p.promedio_diario_variable)}/día × ${p.dias_restantes} ${p.dias_restantes===1?'día':'días'}`,peso(-p.gasto_variable_proyectado),'t-gasto')
+   +`<tr class="fw-semibold"><td>Saldo proyectado al ${fmtFecha(p.fin_mes)}</td><td class="num ${p.saldo_proyectado<0?'t-gasto':''}">${peso(p.saldo_proyectado)}</td></tr>`
+   +`</tbody></table>`;
+ }else{
+  $('proyWrap').innerHTML='<p class="text-secondary mb-0">La proyección de fin de mes solo aplica al mes actual.</p>';
+ }
+}
+
+$('mAnt').onclick=()=>cargarMes(D.mes_ant);
+$('mSig').onclick=()=>cargarMes(D.mes_sig);
+pintar();
+</script></body></html>

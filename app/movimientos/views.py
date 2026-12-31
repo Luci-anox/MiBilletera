@@ -13,7 +13,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from cuentas.models import Cuenta
-from .models import Categoria, Etiqueta, Movimiento
+from .models import Categoria, DiaSinGastos, Etiqueta, Movimiento
 
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 MES_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
@@ -559,3 +559,18 @@ def movimiento_borrar(request, pk):
         return JsonResponse(_serializar_movimientos(filtros))
     anio, mes = _parse_mes(datos.get("mes") or mes_defecto)
     return JsonResponse(_serializar_mes(anio, mes))
+
+
+@require_POST
+def dia_sin_gastos(request):
+    """N-02: marca una fecha como revisada sin gastos (no crea un movimiento)."""
+    datos = _leer_json(request)
+    if datos is None:
+        return JsonResponse({"error": "Datos no válidos."}, status=400)
+    fecha = _parse_fecha(datos.get("fecha"))
+    if fecha is None:
+        return JsonResponse({"error": "La fecha es obligatoria."}, status=400)
+    if fecha > timezone.localdate():
+        return JsonResponse({"error": "La fecha no puede ser futura."}, status=400)
+    _, creado = DiaSinGastos.objects.get_or_create(fecha=fecha)
+    return JsonResponse({"fecha": fecha.isoformat(), "creado": creado})

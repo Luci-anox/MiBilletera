@@ -55,9 +55,11 @@ function pintar(){
   }else{
    const f=ymd(d), fut=f>D.hoy, esHoy=f===D.hoy;
    const t=D.totales_dia[String(d)]||{ingresos:0,gastos:0};
+   const sinG=(D.dias_sin_gastos||[]).includes(f);
    h+=`<div class="dia ${fut?'fut':''} ${esHoy?'hoy':''} ${d===sel?'sel':''}" data-d="${d}"><span class="n">${d}${esHoy?' · hoy':''}</span>`
     +(t.ingresos?`<div class="t-ingreso">+${$$(t.ingresos)}</div>`:'')
     +(t.gastos?`<div class="t-gasto">−${$$(t.gastos)}</div>`:'')
+    +(sinG?'<div class="text-secondary">Sin gastos</div>':'')
     +'</div>';
   }
   if(c%7===6){
@@ -74,6 +76,7 @@ function pintar(){
 function detalle(){
  const f=ymd(sel), fut=f>D.hoy;
  const ms=D.movimientos_dia[String(sel)]||[];
+ const sinG=(D.dias_sin_gastos||[]).includes(f);
  $('dTit').textContent='Detalle del '+fmtFecha(f);
  if(ms.length){
   $('dLista').innerHTML='<ul class="list-unstyled mb-0">'+ms.map(m=>{
@@ -83,7 +86,7 @@ function detalle(){
    return `<li class="d-flex justify-content-between align-items-start gap-2 py-2 border-bottom"><span>${dot}${esc(descM(m))}<br><small class="text-secondary">${cta}</small></span><b class="text-nowrap t-${m.tipo}">${sig}</b></li>`;
   }).join('')+'</ul>';
  }else{
-  $('dLista').innerHTML=`<p class="text-secondary mb-0">${fut?'Esta fecha aún no llega.':'Sin movimientos este día.'}</p>`;
+  $('dLista').innerHTML=`<p class="text-secondary mb-0">${sinG?'Marcado como día sin gastos.':fut?'Esta fecha aún no llega.':'Sin movimientos este día.'}</p>`;
  }
  $('dAcc').innerHTML=fut?'':`<a class="btn btn-outline-secondary btn-sm" href="/registro/?fecha=${encodeURIComponent(f)}">+ Agregar movimiento</a>`;
 }

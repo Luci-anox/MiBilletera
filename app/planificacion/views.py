@@ -12,7 +12,17 @@ from django.views.decorators.http import require_POST
 
 from cuentas.models import Cuenta
 from movimientos.models import Categoria, Movimiento
-from .models import Recurrente
+from .models import Meta, Recurrente
+
+
+def _costo_mensual_equivalente(rec):
+    if rec.frecuencia == "mensual":
+        return rec.monto
+    if rec.frecuencia == "anual":
+        return round(rec.monto / 12)
+    if rec.frecuencia == "semanal":
+        return round(rec.monto * 52 / 12)
+    return rec.monto * 2  # quincenal: 24 veces al año
 
 
 def _leer_json(request):
@@ -35,6 +45,8 @@ def _serializar_planificado():
     )
     recs = []
     pendientes = []
+    suscripciones = []
+    total_susc_mensual = 0
     for r in recs_qs:
         item = {
             "id": r.id,
@@ -57,6 +69,17 @@ def _serializar_planificado():
         recs.append(item)
         if r.activo and r.proximo_vencimiento <= fin_mes:
             pendientes.append(item)
+        if r.activo and r.es_suscripcion and r.tipo == "gasto":
+            cm = _costo_mensual_equivalente(r)
+            total_susc_mensual += cm
+            suscripciones.append({
+                "id": r.id,
+                "nombre": r.nombre,
+                "frecuencia": r.frecuencia,
+                "monto": r.monto,
+                "costo_mensual": cm,
+                "costo_anual": cm * 12,
+            })
 
     cuentas = list(Cuenta.objects.order_by("id").values("id", "nombre", "archivada"))
     cats = {
@@ -68,6 +91,9 @@ def _serializar_planificado():
         "fin_mes": fin_mes.isoformat(),
         "recurrentes": recs,
         "pendientes": pendientes,
+        "suscripciones": suscripciones,
+        "suscripciones_total_mensual": total_susc_mensual,
+        "suscripciones_total_anual": total_susc_mensual * 12,
         "cuentas": cuentas,
         "categorias": cats,
     }
@@ -239,3 +265,111 @@ def recurrente_omitir(request, pk):
     resp["proximo_nuevo"] = rec.proximo_vencimiento.isoformat()
     resp["nombre"] = rec.nombre
     return JsonResponse(resp)
+
+
+def _serializar_metas():
+    metas_qs = Meta.objects.prefetch_related("aportes__cuenta", "aportes__cuenta_destino").all()
+    lista = []
+    for meta in metas_qs:
+        aportes = []
+        avance = 0
+        for m in meta.aportes.filter(tipo="transferencia").order_by("-fecha", "-id"):
+            dest_es_ahorro = bool(m.cuenta_destino_id and m.cuenta_destino.tipo == "ahorro")
+            orig_es_ahorro = m.cuenta.tipo == "ahorro"
+            if dest_es_ahorro and not orig_es_ahorro:
+                delta = m.monto
+            elif orig_es_ahorro and not dest_es_ahorro:
+                delta = -m.monto
+            else:
+                delta = 0
+            avance += delta
+            aportes.append({
+                "id": m.id,
+                "fecha": m.fecha.isoformat(),
+                "monto": delta,
+                "cuenta": m.cuenta.nombre,
+                "destino": m.cuenta_destino.nombre if m.cuenta_destino_id else "",
+                "nota": m.nota,
+            })
+        pct = max(0, min(100, round(avance / meta.monto_objetivo * 100))) if meta.monto_objetivo else 0
+        lista.append({
+            "id": meta.id,
+            "nombre": meta.nombre,
+            "monto_objetivo": meta.monto_objetivo,
+            "fecha_objetivo": meta.fecha_objetivo.isoformat() if meta.fecha_objetivo else "",
+            "activa": meta.activa,
+            "avance": avance,
+            "porcentaje": pct,
+            "aportes": aportes,
+        })
+    return {"metas": lista, "hoy": timezone.localdate().isoformat()}
+
+
+def _validar_meta(meta, datos, es_nueva):
+    nombre = datos.get("nombre", "" if es_nueva else meta.nombre)
+    if not isinstance(nombre, str) or not nombre.strip():
+        raise ValidationError("Falta el nombre de la meta.")
+    nombre = nombre.strip()
+    if len(nombre) > 80:
+        raise ValidationError("El nombre no puede superar los 80 caracteres.")
+    monto = datos.get("monto_objetivo")
+    if type(monto) is not int or monto <= 0:
+        raise ValidationError("El objetivo debe ser un entero mayor a 0.")
+    fecha_raw = datos.get("fecha_objetivo")
+    if fecha_raw in (None, ""):
+        fecha_obj = None
+    else:
+        fecha_obj = Meta._meta.get_field("fecha_objetivo").to_python(fecha_raw)
+        if fecha_obj is None:
+            raise ValidationError("La fecha objetivo no es válida.")
+    meta.nombre = nombre
+    meta.monto_objetivo = monto
+    meta.fecha_objetivo = fecha_obj
+    if not es_nueva and "activa" in datos:
+        meta.activa = bool(datos["activa"])
+
+
+@ensure_csrf_cookie
+def metas(request):
+    datos = _serializar_metas()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JsonResponse(datos)
+    return render(request, "metas.html", {"datos": datos})
+
+
+@require_POST
+def meta_crear(request):
+    datos = _leer_json(request)
+    if datos is None:
+        return JsonResponse({"error": "Datos no válidos."}, status=400)
+    try:
+        meta = Meta()
+        _validar_meta(meta, datos, es_nueva=True)
+        meta.full_clean()
+        meta.save()
+    except ValidationError as e:
+        return JsonResponse({"error": " ".join(e.messages)}, status=400)
+    return JsonResponse(_serializar_metas())
+
+
+@require_POST
+def meta_editar(request, pk):
+    meta = get_object_or_404(Meta, pk=pk)
+    datos = _leer_json(request)
+    if datos is None:
+        return JsonResponse({"error": "Datos no válidos."}, status=400)
+    try:
+        _validar_meta(meta, datos, es_nueva=False)
+        meta.full_clean()
+        meta.save()
+    except ValidationError as e:
+        return JsonResponse({"error": " ".join(e.messages)}, status=400)
+    return JsonResponse(_serializar_metas())
+
+
+@require_POST
+def meta_toggle(request, pk):
+    meta = get_object_or_404(Meta, pk=pk)
+    meta.activa = not meta.activa
+    meta.save(update_fields=["activa"])
+    return JsonResponse(_serializar_metas())

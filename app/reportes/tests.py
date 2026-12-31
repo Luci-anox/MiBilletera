@@ -300,3 +300,82 @@ class CalendarioYEvolucionDiariaTests(ReportesBase):
         self.assertEqual(d["libre_por_dia"], 0)
         self.assertTrue(d["libre_alerta"])
 
+
+class Bloque4ReportesTests(ReportesBase):
+    def test_n03_dias_sin_registrar_y_calendario_sin_gastos(self):
+        from movimientos.models import DiaSinGastos
+        self.mov(date(2027, 1, 14), "gasto", 1000, categoria=self.almuerzo)
+        DiaSinGastos.objects.create(fecha=date(2027, 1, 12))
+        with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 15)):
+            d = self.fetch("/inicio/?mes=2027-01").json()
+            cal = self.fetch("/calendario/?mes=2027-01").json()
+        # 14 días (01-ene a 14-ene) menos 14-ene (mov) y 12-ene (sin gastos) => 12 días
+        self.assertEqual(len(d["dias_sin_registrar"]), 12)
+        self.assertNotIn("2027-01-15", d["dias_sin_registrar"])
+        self.assertNotIn("2027-01-14", d["dias_sin_registrar"])
+        self.assertNotIn("2027-01-12", d["dias_sin_registrar"])
+        self.assertIn("2027-01-13", d["dias_sin_registrar"])
+        self.assertEqual(cal["dias_sin_gastos"], ["2027-01-12"])
+
+    def test_reparto_503020_y_sin_ingresos_f14(self):
+        gusto = Categoria.objects.create(nombre="Salidas", tipo="gasto", color="#4F83C5", clasificacion="gusto")
+        self.almuerzo.clasificacion = "necesidad"
+        self.almuerzo.save()
+
+        # Sin ingresos
+        r_vacio = self.client.get("/reparto/?mes=2027-02")
+        self.assertEqual(r_vacio.status_code, 200)
+        self.assertTemplateUsed(r_vacio, "reparto.html")
+        d0 = self.fetch("/reparto/?mes=2027-02").json()
+        self.assertEqual(d0["reparto"]["ingresos"], 0)
+        self.assertEqual(d0["reparto"]["necesidades"]["pct"], 0)
+
+        # Con ingresos 100k: necesidad 50k (50%), gusto 30k (30%), ahorro neto 20k (30k - 10k = 20%)
+        self.mov(date(2027, 1, 2), "ingreso", 100000, categoria=self.beca)
+        self.mov(date(2027, 1, 3), "gasto", 50000, categoria=self.almuerzo)
+        self.mov(date(2027, 1, 4), "gasto", 30000, categoria=gusto)
+        self.mov(date(2027, 1, 5), "transferencia", 30000, cuenta=self.debito, destino=self.ahorro)
+        self.mov(date(2027, 1, 6), "transferencia", 10000, cuenta=self.ahorro, destino=self.debito)
+
+        d = self.fetch("/reparto/?mes=2027-01").json()
+        rep = d["reparto"]
+        self.assertEqual(rep["ingresos"], 100000)
+        self.assertEqual((rep["necesidades"]["monto"], rep["necesidades"]["pct"]), (50000, 50))
+        self.assertEqual((rep["gustos"]["monto"], rep["gustos"]["pct"]), (30000, 30))
+        self.assertEqual((rep["ahorro"]["monto"], rep["ahorro"]["pct"]), (20000, 20))
+
+    def test_proyeccion_fin_de_mes_f20(self):
+        from planificacion.models import Recurrente
+        # Hoy 15/01/2027 -> días transcurridos=15, días restantes=17.
+        # Disponible inicial = 170000. Gasto variable 15000 -> disponible=155000, prom=1000/día.
+        Movimiento.objects.create(
+            fecha=date(2027, 1, 10), tipo="gasto", monto=15000,
+            cuenta=self.debito, categoria=self.almuerzo, naturaleza="variable",
+        )
+        # Gasto fijo no entra al promedio variable
+        Movimiento.objects.create(
+            fecha=date(2027, 1, 5), tipo="gasto", monto=25000,
+            cuenta=self.debito, categoria=self.almuerzo, naturaleza="fijo",
+        )
+        # Ahora disponible = 170000 - 15000 - 25000 = 130000
+        Recurrente.objects.create(
+            nombre="Beca pend", tipo="ingreso", monto=40000,
+            cuenta=self.debito, categoria=self.beca,
+            frecuencia="mensual", proximo_vencimiento=date(2027, 1, 20), activo=True,
+        )
+        Recurrente.objects.create(
+            nombre="Arriendo pend", tipo="gasto", monto=30000,
+            cuenta=self.debito, categoria=self.almuerzo,
+            frecuencia="mensual", proximo_vencimiento=date(2027, 1, 25), activo=True,
+        )
+        with patch("reportes.servicio.timezone.localdate", return_value=date(2027, 1, 15)):
+            d = self.fetch("/reparto/?mes=2027-01").json()
+        p = d["proyeccion"]
+        self.assertEqual(p["disponible"], 130000)
+        self.assertEqual(p["pendientes_ingreso"], 40000)
+        self.assertEqual(p["pendientes_gasto"], 30000)
+        self.assertEqual(p["promedio_diario_variable"], 1000)
+        self.assertEqual(p["gasto_variable_proyectado"], 17000)
+        # 130000 + 40000 - 30000 - 17000 = 123000
+        self.assertEqual(p["saldo_proyectado"], 123000)
+
